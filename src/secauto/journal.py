@@ -12,6 +12,7 @@ from secauto.storage import Records
 class Journal:
     def __init__(self, folder: Path):
         self._records = Records(folder)
+        self.lock = self._records.lock
 
     def start(self, change_id: str, **record: Any) -> None:
         self._records.save(

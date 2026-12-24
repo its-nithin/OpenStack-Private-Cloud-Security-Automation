@@ -272,3 +272,50 @@ def test_unknown_action_is_refused(make):
 def test_the_policy_sees_group_names_as_well_as_ids(cloud, make):
     cloud.group_names["extra"] = "peer-base"
     assert make().target(incident())["group_names"] == ["open", "peer-base"]
+
+
+def test_changes_on_one_vm_are_undone_newest_first(cloud, make):
+    responder = make()
+    first = responder.execute(responder.plan(incident(), "restrict_outbound"))
+    second = responder.execute(responder.plan(incident(), "quarantine_vm"))
+    with pytest.raises(ResponseError, match=second.change_id):
+        responder.rollback(first.change_id)
+    assert shape(cloud.rules(groups(cloud)[0])) == {("ingress", "tcp", 22, MGMT)}
+    responder.rollback(second.change_id)
+    responder.rollback(first.change_id)
+    assert groups(cloud) == ORIGINAL
+
+
+def test_recovery_also_works_newest_first(cloud, make, tmp_path):
+    responder = make()
+    journal = Journal(tmp_path / "journal")
+    for action in ("restrict_outbound", "quarantine_vm"):
+        change = responder.execute(responder.plan(incident(), action)).change_id
+        journal.update(change, status="started")
+    assert [r.action for r in responder.recover()] == ["quarantine_vm", "restrict_outbound"]
+    assert groups(cloud) == ORIGINAL
+
+
+def test_two_changes_never_overlap(cloud, make):
+    import threading
+
+    inside, overlap = [], []
+
+    def probe(vm):
+        inside.append(1)
+        overlap.append(len(inside) > 1)
+        threading.Event().wait(0.05)
+        inside.pop()
+        return True
+
+    def respond():
+        responder = make(probe)  # separate instances, as in separate processes
+        try:
+            responder.execute(responder.plan(incident(), "quarantine_vm"))
+        except PlanChanged:
+            overlap.append(False)
+
+    threads = [threading.Thread(target=respond) for _ in range(4)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert len(overlap) == 4 and not any(overlap)

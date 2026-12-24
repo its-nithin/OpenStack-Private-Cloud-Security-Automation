@@ -115,6 +115,10 @@ class Responder:
     # --- Changing ---------------------------------------------------------------------------
 
     def execute(self, plan: Plan) -> Result:
+        with self._journal.lock():
+            return self._execute(plan)
+
+    def _execute(self, plan: Plan) -> Result:
         if self._current(plan) != plan.original:
             raise PlanChanged("the resource changed after the plan was made")
         change_id = new_id()
@@ -132,20 +136,27 @@ class Responder:
         return Result(change_id=change_id, action=plan.action, status="applied")
 
     def rollback(self, change_id: str) -> Result:
-        record = self._journal.get(change_id)
-        if record is None:
-            raise ResponseError("no such change")
-        if record["status"] == "rolled_back":
-            raise ResponseError(f"change {change_id} was already rolled back")
-        return self._undo(change_id, "requested")
+        with self._journal.lock():
+            record = self._journal.get(change_id)
+            if record is None:
+                raise ResponseError("no such change")
+            if record["status"] == "rolled_back":
+                raise ResponseError(f"change {change_id} was already rolled back")
+            # Undoing an older change first would lift the newer containment with it.
+            for other in self._journal.all():
+                newer = other["created_at"] > record["created_at"]
+                if newer and other["vm"] == record["vm"] and other["status"] != "rolled_back":
+                    raise ResponseError(f"roll back the newer change {other['id']} first")
+            return self._undo(change_id, "requested")
 
     def recover(self) -> list[Result]:
         """Undo changes that were never confirmed, left by a crash or a failed rollback."""
-        return [
-            self._undo(r["id"], "the platform stopped before this change was confirmed")
-            for r in self._journal.all()
-            if r["status"] in ("started", "rollback_failed")
-        ]
+        with self._journal.lock():
+            return [
+                self._undo(r["id"], "the platform stopped before this change was confirmed")
+                for r in reversed(self._journal.all())
+                if r["status"] in ("started", "rollback_failed")
+            ]
 
     def status(self, change_id: str) -> str | None:
         record = self._journal.get(change_id)
