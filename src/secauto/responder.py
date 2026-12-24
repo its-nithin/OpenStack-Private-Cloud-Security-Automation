@@ -277,7 +277,11 @@ class Responder:
             if "user" in original and original["user"]["enabled"]:
                 self._cloud.set_user_enabled(original["user"]["id"], True)
             if "rules" in original:
-                self._restore_rules([Rule(**r) for r in original["rules"]])
+                existing = set(self._cloud.find_groups(""))
+                rules = [Rule(**r) for r in original["rules"]]
+                if missing := sorted({r.group_id for r in rules} - existing):
+                    reason += f"; not restored because the group was deleted: {', '.join(missing)}"
+                self._restore_rules([r for r in rules if r.group_id in existing])
         except Exception as error:
             log.exception("could not undo change %s", change_id)
             status, reason = "rollback_failed", f"{reason}; then the rollback failed: {error}"

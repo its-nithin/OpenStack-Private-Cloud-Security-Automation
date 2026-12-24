@@ -348,3 +348,11 @@ def test_recovery_does_not_lift_a_newer_confirmed_change(cloud, make, tmp_path):
     quarantined = groups(cloud)
     assert responder.recover() == []
     assert groups(cloud) == quarantined
+
+
+def test_rollback_does_not_need_a_rules_group_that_was_deleted(cloud, make):
+    responder = make()
+    change = responder.execute(responder.plan(incident(rule_ids=["r-admin"]), "remove_rule")).change_id
+    del cloud.groups["open"]  # the rule went with it, so there is nothing to put back
+    result = responder.rollback(change)
+    assert result.status == "rolled_back" and "open" in result.reason
