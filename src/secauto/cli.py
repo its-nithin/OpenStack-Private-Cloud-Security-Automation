@@ -44,6 +44,8 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="give the quarantine a wrong management address, to show the rollback",
     )
+    attack = commands.add_parser("attack", help="run one attack for 'secauto watch' to deal with")
+    attack.add_argument("name")
     evaluate = commands.add_parser("evaluate", help="run every attack and control, and report timings")
     evaluate.add_argument("--repeat", type=int, default=3)
     evaluate.add_argument("--output", type=Path, help="write a Markdown report here, and JSON next to it")
@@ -152,6 +154,36 @@ def _simulate(settings: Settings, arguments) -> int:
         run, _ = evaluator.run(known[arguments.name])
     print(run.model_dump_json(indent=2))
     return 0 if run.passed or (arguments.break_management and run.status == "rolled_back") else 1
+
+
+def _attack(settings: Settings, arguments) -> int:
+    from secauto.simulations.attacks import ATTACKS
+    from secauto.simulations.lab import Lab
+
+    known = {a.name: a for a in ATTACKS}
+    if arguments.name not in known:
+        print("\n".join(known))
+        return 1
+    lab = Lab(settings, make_cloud(settings), settings.simulation.vms[0])
+    lab.reset()
+    attack = known[arguments.name](lab)
+    attack.prepare()
+    began = attack.start()
+    _say(f"{attack.name}: started")
+    working = False
+    try:
+        while time.time() - began < settings.policy.approval_ttl:
+            if attack.monitor.successes and not working:
+                working = True
+                _say("the attack is working")
+            if blocked := attack.monitor.blocked_at(time.time()):
+                _say(f"the attack was blocked after {blocked - began:.1f}s")
+                return 0
+            time.sleep(0.2)
+        _say("the attack was not blocked")
+        return 1
+    finally:
+        attack.stop()
 
 
 def _evaluate(settings: Settings, arguments) -> int:

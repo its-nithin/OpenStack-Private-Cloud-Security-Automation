@@ -16,6 +16,7 @@ TARGET = {
     "vm_name": "victim",
     "user_id": None,
     "group_ids": [],
+    "group_names": [],
     "shared_rule": False,
 }
 INCIDENT = Incident(

@@ -33,15 +33,21 @@ decision := {
 	"allow": count(refusals) == 0,
 	"action": action,
 	"requires_approval": needs_approval,
-	"reasons": sort([r | some r in (refusals | approval_reasons)]),
+	"reasons": sort(reasons),
 } if {
 	action
 	input.target.project_id
+	is_array(input.target.group_ids)
+	is_array(input.target.group_names)
 	is_array(input.context.allowed_projects)
 	is_array(input.context.protected.vms)
 	is_array(input.context.protected.users)
 	is_array(input.context.protected.groups)
 }
+
+reasons := refusals if count(refusals) > 0
+
+reasons := approval_reasons if count(refusals) == 0
 
 default needs_approval := false
 
@@ -76,6 +82,6 @@ refusals contains sprintf("user %s is protected", [id]) if {
 }
 
 refusals contains sprintf("security group %s is protected", [id]) if {
-	some id in input.target.group_ids
+	some id in array.concat(input.target.group_ids, input.target.group_names)
 	id in input.context.protected.groups
 }

@@ -68,6 +68,9 @@ class FakeCloud:
             raise RuntimeError("group in use")
         self.groups.pop(group_id, None)
 
+    def group_name(self, group_id: str) -> str:
+        return self.group_names[group_id]
+
     def find_groups(self, prefix: str) -> list[str]:
         return [g for g, n in self.group_names.items() if n.startswith(prefix) and g in self.groups]
 

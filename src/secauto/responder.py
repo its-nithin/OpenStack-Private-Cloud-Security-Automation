@@ -68,6 +68,7 @@ class Responder:
         """The facts about what would be changed, for the policy to judge."""
         vm = self._cloud.vm(incident.resource)
         group_ids = sorted({g for p in vm.ports for g in p.group_ids})
+        group_names = sorted(self._cloud.group_name(g) for g in group_ids)
         user_id = incident.detail("user_id")
         rules = self._named_rules(group_ids, incident)
         return {
@@ -75,6 +76,7 @@ class Responder:
             "vm_id": vm.id,
             "vm_name": vm.name,
             "group_ids": group_ids,
+            "group_names": group_names,
             "user_id": user_id,
             "user_name": self._cloud.user(user_id).name if user_id else None,
             "shared_rule": any(self._cloud.ports_using(g) > 1 for g in {r.group_id for r in rules}),

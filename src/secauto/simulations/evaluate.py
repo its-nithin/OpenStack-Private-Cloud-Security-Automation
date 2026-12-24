@@ -89,7 +89,6 @@ class Evaluator:
         self._lab.reset()
 
     def run(self, simulation: type[Simulation]) -> tuple[Run, Response | None]:
-        self._lab.reset()
         attack = simulation(self._lab)
         findings: dict[str, None] = {}
         engine = make_engine(

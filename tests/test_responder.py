@@ -267,3 +267,8 @@ def test_missing_target_details_are_refused(make, action):
 def test_unknown_action_is_refused(make):
     with pytest.raises(ResponseError, match="unknown action"):
         make().plan(incident(), "format_disk")
+
+
+def test_the_policy_sees_group_names_as_well_as_ids(cloud, make):
+    cloud.group_names["extra"] = "peer-base"
+    assert make().target(incident())["group_names"] == ["open", "peer-base"]

@@ -7,7 +7,7 @@ request := {
 	"incident": {"scenario": "ssh_bruteforce", "resource": "victim", "evidence": ["host", "network", "config"]},
 	"target": {
 		"project_id": "lab", "vm_id": "vm1", "vm_name": "victim",
-		"user_id": null, "group_ids": ["g1"], "shared_rule": false,
+		"user_id": null, "group_ids": ["g1"], "group_names": ["web"], "shared_rule": false,
 	},
 	"context": {
 		"allowed_projects": ["lab"],
@@ -91,4 +91,14 @@ test_removing_a_shared_rule_needs_approval if {
 	got := response.decision with input as shared
 	got.allow
 	got.requires_approval
+}
+
+test_protected_group_is_refused_by_name if {
+	got := response.decision with input as with_value("/target/group_names", ["web", "mgmt-group"])
+	not got.allow
+}
+
+test_a_refusal_lists_only_why_it_was_refused if {
+	got := response.decision with input as with_value("/target/vm_name", "bastion")
+	got.reasons == ["VM bastion is protected"]
 }

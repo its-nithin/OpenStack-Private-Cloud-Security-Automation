@@ -84,6 +84,9 @@ class Cloud:
     def delete_group(self, group_id: str) -> None:
         self._network.network.delete_security_group(group_id)
 
+    def group_name(self, group_id: str) -> str:
+        return self._network.network.get_security_group(group_id).name
+
     def find_groups(self, prefix: str) -> list[str]:
         return [g.id for g in self._network.network.security_groups() if g.name.startswith(prefix)]
 
