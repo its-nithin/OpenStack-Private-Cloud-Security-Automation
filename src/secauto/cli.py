@@ -7,8 +7,8 @@ import getpass
 import logging
 import queue
 import sys
+import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from secauto.approvals import ApprovalError
@@ -78,30 +78,38 @@ def _watch(settings: Settings, arguments) -> int:
     )
     for result in engine.responder.recover():
         _say(f"unfinished change {result.change_id}: {result.status}")
+
+    def respond(incident, resumed=False):
+        response = engine.respond(incident, resumed)
+        _say(f"{incident.scenario} on {incident.resource}: {response.status} {response.reason}")
+
+    def start(*incident):
+        # A daemon thread, so that waiting for an approval does not hold up Ctrl+C.
+        threading.Thread(target=respond, args=incident, daemon=True).start()
+
+    for incident in engine.unfinished():
+        _say(f"INCIDENT from before the restart: {incident.scenario} on {incident.resource}")
+        start(incident, True)
     sensors = Sensors(settings)
     sensors.start()
     _say(f"watching {', '.join(settings.vms)}")
 
-    def respond(incident):
-        response = engine.respond(incident)
-        _say(f"{incident.scenario} on {incident.resource}: {response.status} {response.reason}")
-
     check = 0.0
-    with ThreadPoolExecutor() as pool:
-        try:
-            while True:
-                if time.monotonic() > check:
-                    engine.close_released()
-                    check = time.monotonic() + 5
-                try:
-                    event = sensors.events.get(timeout=1)
-                except queue.Empty:
-                    continue
-                for incident in engine.feed(event):
-                    _say(f"INCIDENT: {incident.scenario} on {incident.resource}")
-                    pool.submit(respond, incident)
-        finally:
-            sensors.close()
+    try:
+        while True:
+            if time.monotonic() > check:
+                engine.close_released()
+                check = time.monotonic() + 5
+            try:
+                event = sensors.events.get(timeout=1)
+            except queue.Empty:
+                continue
+            for incident in engine.feed(event):
+                _say(f"INCIDENT: {incident.scenario} on {incident.resource}")
+                start(incident)
+    finally:
+        engine.responder.stop()
+        sensors.close()
 
 
 def _pending(settings: Settings, _arguments) -> int:

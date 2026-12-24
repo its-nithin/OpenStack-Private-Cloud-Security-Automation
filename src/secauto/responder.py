@@ -143,20 +143,39 @@ class Responder:
             if record["status"] == "rolled_back":
                 raise ResponseError(f"change {change_id} was already rolled back")
             # Undoing an older change first would lift the newer containment with it.
-            for other in self._journal.all():
-                newer = other["created_at"] > record["created_at"]
-                if newer and other["vm"] == record["vm"] and other["status"] != "rolled_back":
-                    raise ResponseError(f"roll back the newer change {other['id']} first")
+            if newer := [r for r in self._newer(record) if r["status"] != "rolled_back"]:
+                raise ResponseError(f"roll back the newer change {newer[-1]['id']} first")
             return self._undo(change_id, "requested")
 
     def recover(self) -> list[Result]:
         """Undo changes that were never confirmed, left by a crash or a failed rollback."""
         with self._journal.lock():
-            return [
-                self._undo(r["id"], "the platform stopped before this change was confirmed")
-                for r in reversed(self._journal.all())
-                if r["status"] in ("started", "rollback_failed")
-            ]
+            results = []
+            for record in reversed(self._journal.all()):
+                if record["status"] not in ("started", "rollback_failed"):
+                    continue
+                if any(r["status"] == "applied" for r in self._newer(record)):
+                    log.warning("change %s waits for a newer one on %s", record["id"], record["vm"])
+                    continue
+                reason = "the platform stopped before this change was confirmed"
+                results.append(self._undo(record["id"], reason))
+            return results
+
+    def _newer(self, record: dict[str, Any]) -> list[dict[str, Any]]:
+        return [
+            r
+            for r in self._journal.all()
+            if r["vm"] == record["vm"] and r["created_at"] > record["created_at"]
+        ]
+
+    def contains(self, incident_id: str) -> bool:
+        """Is a confirmed change for this incident in place?"""
+        return any(r["incident_id"] == incident_id and r["status"] == "applied" for r in self._journal.all())
+
+    def stop(self) -> None:
+        """Wait for a change in progress, then allow no more until this process ends."""
+        self._stopped = self._journal.lock()
+        self._stopped.__enter__()
 
     def status(self, change_id: str) -> str | None:
         record = self._journal.get(change_id)
@@ -242,9 +261,17 @@ class Responder:
         try:
             if "ports" in original:
                 current = {p.id: sorted(p.group_ids) for p in self._cloud.vm(record["vm"]).ports}
+                existing = set(self._cloud.find_groups(""))
                 for port in original["ports"]:
-                    if port["id"] in current and current[port["id"]] != port["group_ids"]:
-                        self._cloud.set_port_groups(port["id"], port["group_ids"])
+                    # Groups only ever allow traffic, so going without a deleted one is safe. Going
+                    # without any would lock operators out.
+                    groups = [g for g in port["group_ids"] if g in existing]
+                    if not groups:
+                        raise ResponseError(f"every original group of port {port['id']} was deleted")
+                    if missing := sorted(set(port["group_ids"]) - existing):
+                        reason += f"; not restored because it was deleted: {', '.join(missing)}"
+                    if port["id"] in current and current[port["id"]] != groups:
+                        self._cloud.set_port_groups(port["id"], groups)
                 for group in self._cloud.find_groups(f"{GROUP_PREFIX}{change_id}-"):
                     self._cloud.delete_group(group)
             if "user" in original and original["user"]["enabled"]:
