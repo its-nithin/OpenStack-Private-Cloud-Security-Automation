@@ -1,11 +1,14 @@
+import socket
+import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from secauto.correlator import SCENARIOS
 from secauto.settings import Settings
-from secauto.simulations.attacks import ATTACKS, CONTROLS
-from secauto.simulations.evaluate import Run, summarize
+from secauto.simulations.attacks import ATTACKS, CONTROLS, Simulation
+from secauto.simulations.evaluate import Evaluator, Run, summarize
 from secauto.simulations.lab import Lab, NotAllowed
 from secauto.simulations.monitor import Monitor
 
@@ -71,3 +74,30 @@ def test_summary_reports_median_range_and_misses():
 
 def test_response_time_excludes_waiting_for_a_person():
     assert run(detect=1.0, contain=5.0, wait=3.0).respond_seconds == pytest.approx(1.0)
+
+
+def test_a_stopped_listener_frees_its_port_at_once():
+    lab = SimpleNamespace(attacker="127.0.0.1")
+    with socket.create_server(("127.0.0.1", 0)) as free:
+        port = free.getsockname()[1]
+    for _ in range(3):
+        simulation = Simulation(lab)
+        simulation.listen(port, lambda data: None)
+        with socket.create_connection(("127.0.0.1", port)):
+            time.sleep(0.05)
+            simulation.stop()
+
+
+def test_a_crash_is_a_failed_run_not_the_end_of_the_evaluation():
+    class Broken(Simulation):
+        name, scenario = "broken", "ssh_bruteforce"
+
+        def prepare(self):
+            raise OSError("no such thing")
+
+    evaluator = Evaluator.__new__(Evaluator)
+    evaluator._lab = SimpleNamespace(reset=lambda: None)
+    evaluator._say = lambda text: None
+    evaluator._make_engine = lambda findings: None
+    run, _ = evaluator.run(Broken)
+    assert (run.passed, run.status, run.problem) == (False, "error", "OSError: no such thing")

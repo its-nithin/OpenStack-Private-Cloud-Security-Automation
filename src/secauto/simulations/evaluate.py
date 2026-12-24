@@ -91,7 +91,36 @@ class Evaluator:
     def run(self, simulation: type[Simulation]) -> tuple[Run, Response | None]:
         attack = simulation(self._lab)
         findings: dict[str, None] = {}
-        engine = make_engine(
+        try:
+            engine = self._make_engine(findings)
+            attack.prepare()
+            if early := self._drain(engine, WARM_UP_SECONDS):
+                raise RuntimeError(f"{early[0].scenario} was reported before anything happened")
+            findings.clear()
+            self._say(f"{attack.name}: started")
+            began = attack.start()
+            if attack.attack:
+                return self._attack(engine, attack, began, findings)
+            return self._control(engine, attack, findings), None
+        except Exception as error:
+            log.exception("%s could not be completed", attack.name)
+            problem = f"{type(error).__name__}: {error}"
+            self._say(f"  result    error: {problem}")
+            return Run(
+                name=attack.name,
+                scenario=attack.scenario,
+                attack=attack.attack,
+                passed=False,
+                status="error",
+                problem=problem,
+                findings=tuple(findings),
+            ), None
+        finally:
+            attack.stop()
+            self._lab.reset()
+
+    def _make_engine(self, findings: dict[str, None]):
+        return make_engine(
             self._settings,
             self._cloud,
             self._policies,
@@ -99,18 +128,6 @@ class Evaluator:
             on_finding=lambda f: self._note(findings, f),
             on_request=self._approve,
         )
-        try:
-            attack.prepare()
-            self._drain(engine, WARM_UP_SECONDS)
-            findings.clear()
-            self._say(f"{attack.name}: started")
-            began = attack.start()
-            if attack.attack:
-                return self._attack(engine, attack, began, findings)
-            return self._control(engine, attack, findings), None
-        finally:
-            attack.stop()
-            self._lab.reset()
 
     def _note(self, findings, finding) -> None:
         name = f"{finding.evidence}:{finding.kind}"

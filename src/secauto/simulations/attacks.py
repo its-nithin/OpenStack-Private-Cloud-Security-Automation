@@ -58,6 +58,10 @@ class Simulation:
     def stop(self) -> None:
         self._stop.set()
         for s in self._sockets:
+            if isinstance(s, socket.socket):
+                # Closing alone keeps the port busy while another thread waits on the socket.
+                with contextlib.suppress(OSError):
+                    s.shutdown(socket.SHUT_RDWR)
             s.close()
 
     # --- Helpers ----------------------------------------------------------------------------
