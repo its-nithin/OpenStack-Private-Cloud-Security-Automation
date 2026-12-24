@@ -1,0 +1,19 @@
+Dec 24 05:59:09 cirros authpriv.info dropbear[398]: Running in background
+Dec 24 06:01:29 cirros authpriv.info dropbear[496]: Child connection from 10.30.0.1:32922
+Dec 24 06:01:29 cirros authpriv.warn dropbear[496]: Bad password attempt for 'cirros' from 10.30.0.1:32922
+Dec 24 06:01:29 cirros authpriv.info dropbear[497]: Child connection from 10.30.0.1:32938
+Dec 24 06:01:29 cirros authpriv.warn dropbear[497]: Bad password attempt for 'cirros' from 10.30.0.1:32938
+Dec 24 06:01:29 cirros authpriv.info dropbear[496]: Exit before auth from <10.30.0.1:32922>: (user 'cirros', 1 fails): Exited normally
+Dec 24 06:01:30 cirros authpriv.info dropbear[498]: Child connection from 10.30.0.1:32946
+Dec 24 06:01:30 cirros authpriv.warn dropbear[498]: Login attempt for nonexistent user
+Dec 24 06:01:30 cirros authpriv.info dropbear[497]: Exit before auth from <10.30.0.1:32938>: (user 'cirros', 1 fails): Exited normally
+Dec 24 06:01:30 cirros authpriv.info dropbear[499]: Child connection from 10.30.0.1:32956
+Dec 24 06:01:30 cirros authpriv.warn dropbear[499]: Bad password attempt for 'root' from 10.30.0.1:32956
+Dec 24 06:01:30 cirros authpriv.info dropbear[498]: Exit before auth from <10.30.0.1:32946>: Exited normally
+Dec 24 06:01:30 cirros authpriv.info dropbear[500]: Child connection from 10.30.0.1:32960
+Dec 24 06:01:31 cirros authpriv.notice dropbear[500]: Password auth succeeded for 'cirros' from 10.30.0.1:32960
+Dec 24 06:01:31 cirros authpriv.info dropbear[499]: Exit before auth from <10.30.0.1:32956>: (user 'root', 1 fails): Exited normally
+Dec 24 06:01:31 cirros authpriv.info dropbear[500]: Exit (cirros) from <10.30.0.1:32960>: Exited normally
+Dec 24 06:01:31 cirros authpriv.info dropbear[501]: Child connection from 10.30.0.1:32962
+Dec 24 06:01:31 cirros authpriv.notice dropbear[501]: Pubkey auth succeeded for 'cirros' with key sha1!! 57:84:e5:3a:04:5b:da:83:6a:1a:3a:f9:64:6a:d8:fe:2a:5f:bf:ec from 10.30.0.1:32962
+Dec 24 06:01:31 cirros authpriv.notice sudo:   cirros : PWD=/home/cirros ; USER=root ; COMMAND=/bin/grep dropbear /var/log/messages
