@@ -21,6 +21,20 @@ class NotAllowed(Exception):
     pass
 
 
+def wait_for_quiet(operator: str, tries: int = 80, table: str = "/proc/net/tcp") -> str:
+    """A command that waits for the VM's connections to end, and says "quiet" if they do.
+
+    The kernel goes on sending a killed program's last data for a while, which would look like new
+    activity in the next run. The operator's own connections do not count.
+    """
+    address = "".join(f"{int(part):02X}" for part in reversed(operator.split(".")))
+    busy = f'NR > 1 && $4 != "0A" && $4 != "06" && $3 !~ /^{address}:/ {{ found = 1 }} END {{ exit !found }}'
+    return (
+        f"i=0; while awk '{busy}' {table}; do i=$((i + 1)); [ $i -ge {tries} ] && exit; "
+        "sleep 0.5; done; echo quiet"
+    )
+
+
 class Lab:
     def __init__(self, settings: Settings, cloud: Cloud, vm: str):
         if vm not in settings.simulation.vms:
@@ -54,6 +68,8 @@ class Lab:
             "sudo mount -o remount,strictatime /; "
             f"echo {base64.b64encode(credential).decode()} | base64 -d > {path}; chmod 600 {path}"
         )
+        if "quiet" not in self.run(wait_for_quiet(self.settings.management.address)):
+            raise TimeoutError("connections from the last run did not end")
 
     def _webapp_cloud(self) -> dict:
         clouds = yaml.safe_load(self.settings.openstack.clouds_file.read_text())
@@ -86,7 +102,7 @@ class Lab:
     # --- Activity inside the VM -------------------------------------------------------------
 
     def run(self, command: str) -> str:
-        return ssh.run(self.settings.management, self.address, command, timeout=30)
+        return ssh.run(self.settings.management, self.address, command, timeout=60)
 
     def plant(self, name: str, script: str) -> None:
         """Start a background script in the VM, standing in for an intruder's foothold."""

@@ -1,6 +1,7 @@
 import json
 import queue
 import socket
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -14,7 +15,7 @@ from secauto.models import ArpRequest, Evidence, Finding, Incident
 from secauto.settings import Settings
 from secauto.simulations.attacks import ATTACKS, CONTROLS, Simulation, StolenCredentialOpensSsh
 from secauto.simulations.evaluate import Evaluator, Run, summarize
-from secauto.simulations.lab import Lab, NotAllowed
+from secauto.simulations.lab import Lab, NotAllowed, wait_for_quiet
 from secauto.simulations.monitor import Monitor
 from secauto.simulations.report import markdown, save
 
@@ -272,3 +273,22 @@ def test_settling_waits_until_the_vm_stops_looking_for_hosts(monkeypatch):
     evaluator._settle()
     assert 0.45 < time.monotonic() - began < 1
     assert events.empty()
+
+
+@pytest.mark.parametrize(
+    "remote, state, busy",
+    [
+        ("42001E0A:0D05", "04", True),  # a killed miner's last data, still being sent again
+        ("42001E0A:0D05", "01", True),
+        ("8E32A8C0:0016", "02", True),
+        ("01001E0A:CD38", "01", False),  # the operator, and the host sensor
+        ("00000000:0000", "0A", False),  # listening
+        ("42001E0A:0D05", "06", False),  # finished, just being remembered
+    ],
+)
+def test_a_reset_vm_has_no_connections_left_but_the_operators(tmp_path, remote, state, busy):
+    table = tmp_path / "tcp"
+    table.write_text(f"  sl  local_address rem_address   st\n   0: A732A8C0:0016 {remote} {state} 0:0\n")
+    command = wait_for_quiet("10.30.0.1", tries=1, table=str(table))
+    done = subprocess.run(["sh", "-c", command], capture_output=True, text=True)
+    assert (done.stdout.strip() == "quiet") is not busy
