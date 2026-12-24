@@ -1,0 +1,20 @@
+---
+# Kolla-Ansible overrides for the single-node lab. Copied to /etc/kolla/globals.yml.
+kolla_base_distro: "ubuntu"
+openstack_release: "2026.1"
+
+# mgmt0 and ext-ovs are created by lab-net.service, so their names and addresses stay
+# the same when WSL hands eth0 a new address.
+network_interface: "mgmt0"
+neutron_external_interface: "ext-ovs"
+kolla_internal_vip_address: "10.20.0.250"
+
+neutron_plugin_agent: "ovn"
+nova_compute_virt_type: "kvm"
+
+# Keep memory use low on a 24-thread machine.
+openstack_service_workers: 2
+openstack_service_rpc_workers: 1
+
+# Not needed by the security scenarios.
+enable_heat: false

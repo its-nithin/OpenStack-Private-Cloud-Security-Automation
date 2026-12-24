@@ -1,0 +1,14 @@
+# Credentials never belong in the repo
+passwords.yml
+clouds.yaml
+*-openrc.sh
+.env
+*.pem
+id_rsa*
+id_ed25519*
+
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.log
