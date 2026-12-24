@@ -82,6 +82,17 @@ wsl --terminate openstack-lab
 wsl -d openstack-lab -u lab -- bash lab/scripts/20-deploy.sh
 ```
 
+```powershell
+wsl -d openstack-lab -u lab -- bash lab/scripts/40-platform-setup.sh
+```
+
+```powershell
+wsl -d openstack-lab -u lab -- bash lab/scripts/50-lab-tenant.sh
+```
+
+`40` installs uv, OPA and the platform. `50` creates the project it works in: the VMs `victim` and
+`peer`, and logins that can manage only that project.
+
 ## When something is wrong
 
 | Look at | Command inside the lab |
@@ -91,6 +102,18 @@ wsl -d openstack-lab -u lab -- bash lab/scripts/20-deploy.sh
 | Network setup | `systemctl status lab-net` |
 | Database did not recover after a crash | `kolla-ansible mariadb-recovery -i ~/all-in-one` (after `source ~/kolla-venv/bin/activate`) |
 
-Changed `lab/config/globals.yml`? Apply it with `20-deploy.sh deploy`.
+Changed `lab/config/globals.yml`? Apply it with `20-deploy.sh deploy`. For one service's settings,
+`KOLLA_TAGS=neutron bash lab/scripts/20-deploy.sh reconfigure` is faster.
+
+## Changes from a standard Kolla deployment
+
+| Change | Why |
+|---|---|
+| Neutron writes an audit log of every change | It is the evidence for the stolen-credential scenario |
+| HAProxy removes `X-Forwarded-For` from incoming requests | A caller could otherwise forge the address in the audit log |
+| Neutron's direct port accepts only the management network | The same forgery worked by going around HAProxy |
+| Services check tokens on every request (`token_cache_time = -1`) | With the default cache, a disabled user's token still worked more than 20 seconds later |
+
+The last one costs speed. On a real cloud, weigh it against how fast access has to be revoked.
 
 This lab is for testing only. Kolla's public images are not meant for production.

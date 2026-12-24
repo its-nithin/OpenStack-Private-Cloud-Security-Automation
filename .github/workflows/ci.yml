@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  OPA_VERSION: v1.23.3
+  OPA_SHA256: eb9f15fa31dcef64b0becae753dbd3e27ec6fe7641748614d4ea7903af50bd1c
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Install OPA
+        run: |
+          curl -sfL -o opa "https://github.com/open-policy-agent/opa/releases/download/$OPA_VERSION/opa_linux_amd64_static"
+          echo "$OPA_SHA256  opa" | sha256sum -c -
+          sudo install -m 0755 opa /usr/local/bin/opa
+          rm opa
+
+      - name: Install the project
+        run: uv sync --locked
+
+      - name: Lint
+        run: |
+          uv run ruff check
+          uv run ruff format --check
+
+      - name: Policy tests
+        run: |
+          opa check --strict policies
+          opa fmt --fail --list policies
+          opa test policies
+
+      - name: Python tests
+        run: uv run pytest

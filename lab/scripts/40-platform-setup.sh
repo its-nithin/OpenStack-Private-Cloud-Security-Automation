@@ -5,6 +5,7 @@ set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 opa_version=v1.23.3
+opa_sha256=eb9f15fa31dcef64b0becae753dbd3e27ec6fe7641748614d4ea7903af50bd1c
 opa_url="https://github.com/open-policy-agent/opa/releases/download/$opa_version/opa_linux_amd64_static"
 
 [[ "$(id -un)" == "lab" ]] || { echo "Run as the lab user." >&2; exit 1; }
@@ -19,8 +20,7 @@ fi
 if [[ "$("$HOME/.local/bin/opa" version 2>/dev/null | awk '/^Version/ {print "v"$2}')" != "$opa_version" ]]; then
   tmp="$(mktemp -d)"
   curl -sfL -o "$tmp/opa" "$opa_url"
-  sum="$(curl -sfL "$opa_url.sha256" | awk '{print $1}')"
-  echo "$sum  $tmp/opa" | sha256sum -c -
+  echo "$opa_sha256  $tmp/opa" | sha256sum -c -
   install -m 0755 "$tmp/opa" "$HOME/.local/bin/opa"
   rm -r "$tmp"
 fi
