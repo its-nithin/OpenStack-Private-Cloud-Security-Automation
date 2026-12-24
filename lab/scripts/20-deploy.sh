@@ -5,6 +5,7 @@
 #   20-deploy.sh prechecks       run one stage
 #
 # Stages: install bootstrap prechecks pull deploy post
+# Extra:  reconfigure (KOLLA_TAGS=neutron,loadbalancer limits it to those services)
 # Safe to re-run: generated passwords are kept.
 set -euo pipefail
 
@@ -48,8 +49,8 @@ stage_install() {
 # Always deploy the settings that are in the repo.
 run() {
   cp "$here/../config/globals.yml" /etc/kolla/globals.yml
-  mkdir -p /etc/kolla/config/nova
-  cp "$here/../config/nova/nova-compute.conf" /etc/kolla/config/nova/
+  mkdir -p /etc/kolla/config
+  cp -r "$here"/../config/{nova,neutron,{keystone,neutron,nova,glance,placement}.conf} /etc/kolla/config/
   # shellcheck disable=SC1091
   source "$kolla/bin/activate"
   kolla-ansible "$@"
@@ -60,6 +61,8 @@ stage_bootstrap() { run bootstrap-servers -i "$inventory"; }
 stage_prechecks() { run prechecks -i "$inventory" --use-test-images; }
 stage_pull()      { run pull -i "$inventory"; }
 stage_deploy()    { run deploy -i "$inventory"; }
+# Apply configuration changes to a running lab.
+stage_reconfigure() { run reconfigure -i "$inventory" ${KOLLA_TAGS:+--tags "$KOLLA_TAGS"}; }
 stage_post() {
   run post-deploy -i "$inventory"
   mkdir -p "$HOME/.config/openstack"
