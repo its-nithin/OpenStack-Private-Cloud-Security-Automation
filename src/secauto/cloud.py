@@ -37,6 +37,14 @@ class Cloud:
         # A separate login, scoped to the lab domain, that can only manage that domain's users.
         self._identity = openstack.connection.Connection(config=config.get_one(identity_cloud))
 
+    def project_id(self, name: str) -> str:
+        """The ID of a project by name. This login can only see its own."""
+        session = self._network.session
+        token = session.auth.get_access(session)
+        if token.project_name != name:
+            raise ValueError(f"this login is for project {token.project_name}, not {name}")
+        return token.project_id
+
     def vm(self, name: str) -> Vm:
         server = self._network.compute.find_server(name, ignore_missing=False)
         server = self._network.compute.get_server(server.id)

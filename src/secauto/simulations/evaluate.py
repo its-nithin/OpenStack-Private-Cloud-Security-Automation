@@ -1,0 +1,240 @@
+"""Runs simulations against the live lab and measures how the platform does."""
+
+from __future__ import annotations
+
+import logging
+import queue
+import statistics
+import threading
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+from secauto.engine import Response
+from secauto.models import Model
+from secauto.runtime import Sensors, make_approvals, make_engine, make_responder
+from secauto.settings import Settings
+from secauto.simulations.attacks import Simulation
+from secauto.simulations.lab import Lab
+
+log = logging.getLogger(__name__)
+WARM_UP_SECONDS = 2.0
+DETECT_TIMEOUT = 60.0
+CONTROL_SECONDS = 25.0
+SIMULATED_APPROVER = "simulated approver"
+
+Range = tuple[float, float, float]
+
+
+class Run(Model):
+    name: str
+    scenario: str
+    attack: bool
+    passed: bool
+    status: str
+    problem: str = ""
+    findings: tuple[str, ...] = ()
+    detect_seconds: float | None = None
+    decide_seconds: float | None = None
+    approval_wait_seconds: float | None = None
+    contain_seconds: float | None = None
+    """From the attack's first action until the attacker was first blocked."""
+
+    @property
+    def respond_seconds(self) -> float | None:
+        """From detection until the attacker was blocked, without the wait for a person."""
+        if self.contain_seconds is None or self.detect_seconds is None:
+            return None
+        return self.contain_seconds - self.detect_seconds - (self.approval_wait_seconds or 0)
+
+
+class Summary(Model):
+    name: str
+    scenario: str
+    attack: bool
+    runs: int
+    passed: int
+    detect: Range | None
+    respond: Range | None
+    contain: Range | None
+
+
+class Evaluator:
+    def __init__(
+        self,
+        settings: Settings,
+        cloud,
+        policies: Path,
+        vm: str,
+        approver_delay: float | None = 1.0,
+        management_cidr: str | None = None,
+        say: Callable[[str], None] = lambda _: None,
+    ):
+        self._settings = settings
+        self._cloud = cloud
+        self._policies = policies
+        self._lab = Lab(settings, cloud, vm)
+        self._approver_delay = approver_delay
+        self._management_cidr = management_cidr
+        self._say = say
+        self._sensors = Sensors(settings)
+
+    def __enter__(self) -> Evaluator:
+        self._lab.reset()
+        self._sensors.start()
+        return self
+
+    def __exit__(self, *_) -> None:
+        self._sensors.close()
+        self._lab.reset()
+
+    def run(self, simulation: type[Simulation]) -> tuple[Run, Response | None]:
+        self._lab.reset()
+        attack = simulation(self._lab)
+        findings: dict[str, None] = {}
+        engine = make_engine(
+            self._settings,
+            self._cloud,
+            self._policies,
+            self._management_cidr,
+            on_finding=lambda f: self._note(findings, f),
+            on_request=self._approve,
+        )
+        try:
+            attack.prepare()
+            self._drain(engine, WARM_UP_SECONDS)
+            findings.clear()
+            self._say(f"{attack.name}: started")
+            began = attack.start()
+            if attack.attack:
+                return self._attack(engine, attack, began, findings)
+            return self._control(engine, attack, findings), None
+        finally:
+            attack.stop()
+            self._lab.reset()
+
+    def _note(self, findings, finding) -> None:
+        name = f"{finding.evidence}:{finding.kind}"
+        if name not in findings:
+            findings[name] = None
+            self._say(f"  finding   {name} {finding.detail}")
+
+    def _approve(self, request: str, incident, plan) -> None:
+        self._say(f"  approval  needed for {plan.action} on {plan.vm}: secauto approve {request}")
+        if self._approver_delay is not None:
+            approvals = make_approvals(self._settings)
+            threading.Timer(self._approver_delay, approvals.approve, (request, SIMULATED_APPROVER)).start()
+
+    def _drain(self, engine, seconds: float) -> list:
+        """Discard old events, then feed new ones for a while."""
+        while not self._sensors.events.empty():
+            self._sensors.events.get_nowait()
+        return self._pump(engine, until=time.monotonic() + seconds)
+
+    def _pump(self, engine, until: float, stop=lambda: False) -> list:
+        incidents = []
+        while time.monotonic() < until and not stop():
+            try:
+                incidents += engine.feed(self._sensors.events.get(timeout=0.1))
+            except queue.Empty:
+                continue
+            if incidents:
+                break
+        return incidents
+
+    def _control(self, engine, control: Simulation, findings) -> Run:
+        incidents = self._pump(engine, until=time.monotonic() + CONTROL_SECONDS)
+        problem = ""
+        if incidents:
+            problem = f"false alarm: {incidents[0].scenario}"
+        elif not control.monitor.successes:
+            problem = "the harmless activity never happened, so this proves nothing"
+        self._say(f"  result    {problem or 'no incident, as expected'}")
+        return Run(
+            name=control.name,
+            scenario=control.scenario,
+            attack=False,
+            passed=not problem,
+            status="quiet" if not incidents else "incident",
+            problem=problem,
+            findings=tuple(findings),
+        )
+
+    def _attack(self, engine, attack: Simulation, began: float, findings) -> tuple[Run, Response | None]:
+        common = {"name": attack.name, "scenario": attack.scenario, "attack": True}
+        incidents = self._pump(engine, until=time.monotonic() + DETECT_TIMEOUT)
+        if not incidents:
+            self._say("  result    not detected")
+            return Run(
+                **common, passed=False, status="missed", problem="not detected", findings=tuple(findings)
+            ), None
+        incident = incidents[0]
+        self._say(f"  incident  {incident.scenario} after {time.time() - began:.1f}s")
+
+        response = engine.respond(incident)
+        blocked = self._wait_blocked(attack) if response.status == "contained" else None
+        times = response.times
+        problem = response.reason
+        if incident.scenario != attack.scenario:
+            problem = f"detected as {incident.scenario}"
+        elif response.status == "contained" and blocked is None:
+            problem = "the attack still works"
+        if response.change_id and response.status != "rolled_back":
+            undone = make_responder(self._settings, self._cloud).rollback(response.change_id)
+            if undone.status != "rolled_back":
+                problem = problem or undone.reason
+        approved = times.get("approved")
+        run = Run(
+            **common,
+            passed=response.status == "contained" and not problem,
+            status=response.status,
+            problem=problem,
+            findings=tuple(findings),
+            detect_seconds=times["detected"] - began,
+            decide_seconds=times["decided"] - times["detected"] if "decided" in times else None,
+            approval_wait_seconds=approved - times["decided"] if approved and response.approved_by else 0.0,
+            contain_seconds=blocked - began if blocked else None,
+        )
+        self._say(
+            f"  result    {response.status}"
+            + (
+                f": {problem}"
+                if problem
+                else f", attacker blocked after {run.contain_seconds:.1f}s, then rolled back"
+            )
+        )
+        return run, response
+
+    @staticmethod
+    def _wait_blocked(attack: Simulation, timeout: float = 10) -> float | None:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if attack.monitor.blocked_at(time.time()):
+                time.sleep(1.5)  # make sure it stays that way
+                return attack.monitor.blocked_at(time.time())
+            time.sleep(0.1)
+        return None
+
+
+def summarize(runs: list[Run]) -> list[Summary]:
+    names = dict.fromkeys(r.name for r in runs)
+    return [_summary([r for r in runs if r.name == name]) for name in names]
+
+
+def _summary(runs: list[Run]) -> Summary:
+    good = [r for r in runs if r.passed and r.attack]
+    return Summary(
+        name=runs[0].name,
+        scenario=runs[0].scenario,
+        attack=runs[0].attack,
+        runs=len(runs),
+        passed=sum(r.passed for r in runs),
+        detect=_range([r.detect_seconds for r in good]),
+        respond=_range([r.respond_seconds for r in good]),
+        contain=_range([r.contain_seconds for r in good]),
+    )
+
+
+def _range(values: list[float | None]) -> Range | None:
+    known = [v for v in values if v is not None]
+    return (statistics.median(known), min(known), max(known)) if known else None

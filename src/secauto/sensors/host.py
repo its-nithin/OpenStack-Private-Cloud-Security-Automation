@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ipaddress
 import re
+import shlex
 
 from secauto.models import CredentialAge, Event, ProcessCpu, Socket, SshAuth, TempFile
 
@@ -99,3 +100,32 @@ class HostParser:
 
 def _address(text: str) -> str:
     return str(ipaddress.ip_address(text))
+
+
+_SCRIPT = r"""
+# Ends the whole group, including the root-owned tail.
+trap 'trap - EXIT; sudo kill 0 2>/dev/null; kill 0' EXIT
+trap exit HUP PIPE
+log=/var/log/messages; [ -f /var/log/auth.log ] && log=/var/log/auth.log
+sudo tail -n 0 -F "$log" 2>/dev/null | awk '{ print "L " $0; fflush() }' &
+while echo H; do  # fails, and so ends the script, once nobody is listening
+  read -r up _ < /proc/uptime
+  cat /proc/[0-9]*/stat 2>/dev/null | awk -v up="$up" '{
+    pid = $1; open = index($0, "("); close_ = match($0, /\)[^)]*$/)
+    name = substr($0, open + 1, close_ - open - 1)
+    split(substr($0, close_ + 2), f, " ")
+    if (f[12] + f[13] >= 20) print "P", up, pid, f[12] + f[13], name }'
+  awk 'NR > 1 { print "S", $2, $3, $4 }' /proc/net/tcp
+  find /tmp /var/tmp /dev/shm -type f -size +@KILOBYTES@k -exec stat -c 'F %s %n' {} + 2>/dev/null
+  @CREDENTIALS@
+  sleep 0.5
+done
+"""
+
+
+def remote_script(min_file_bytes: int, credentials: list[str]) -> str:
+    """The script that streams a VM's activity. It only reads, and leaves nothing behind."""
+    paths = " ".join(shlex.quote(p) for p in credentials)
+    # stat reads a file's times without opening it, so watching a credential does not touch it.
+    stat = f"stat -c 'C %X %n' {paths} 2>/dev/null" if paths else ":"
+    return _SCRIPT.replace("@KILOBYTES@", str(max(1, min_file_bytes // 1024))).replace("@CREDENTIALS@", stat)

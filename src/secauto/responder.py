@@ -145,6 +145,10 @@ class Responder:
             if r["status"] in ("started", "rollback_failed")
         ]
 
+    def status(self, change_id: str) -> str | None:
+        record = self._journal.get(change_id)
+        return record["status"] if record else None
+
     def _current(self, plan: Plan) -> dict[str, Any]:
         if plan.action in NETWORK_ACTIONS:
             return {"ports": self._ports(plan.vm)}

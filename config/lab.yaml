@@ -1,0 +1,60 @@
+# Everything the platform knows about this lab. No secrets: those stay in ~/.config/secauto.
+openstack:
+  clouds_file: ~/.config/secauto/clouds.yaml
+  cloud: secauto
+  identity_cloud: secauto-identity
+  audit_log: /var/lib/docker/volumes/kolla_logs/_data/neutron/neutron-server.log
+
+state_dir: ~/.local/state/secauto
+
+# VMs to watch, and the address to reach each one at.
+vms:
+  victim: 10.30.0.101
+
+# How operators reach VMs. A response that breaks this is undone.
+management:
+  address: 10.30.0.1
+  user: cirros
+  key: ~/.ssh/secauto_lab
+  known_hosts: ~/.config/secauto/known_hosts
+
+networks:
+  internal: [192.168.50.0/24]
+  infrastructure: [192.168.50.1, 192.168.50.2]  # router and metadata service
+
+policy:
+  allowed_projects: [secauto-lab]
+  protected:
+    vms: [lab-vm, peer]
+    users: [secauto, admin]
+    groups: [peer-base]
+  approval_ttl: 300
+
+detection:
+  window: 120
+  trusted_addresses: [10.30.0.1, 10.30.0.67]
+  approved_destinations: [10.30.0.1]
+  admin_ports: [2375, 3306, 3389, 5432, 5900, 6379, 8080, 9200]
+  login_failures: 5
+  ssh_connections: 6
+  cpu_share: 0.8
+  cpu_seconds: 5
+  internal_targets_host: 5
+  internal_targets_network: 8
+  staged_bytes: 2000000
+  transfer_bytes: 5000000
+  credentials:
+    - path: /home/cirros/clouds.yaml
+      vm: victim
+      user: webapp-svc
+      addresses: [10.30.0.101]  # where this workload's API calls normally come from
+
+# Used to confirm containment from outside the VM and from inside the network.
+probes:
+  outside_address: 10.30.0.67
+  internal_vm: peer
+
+# Simulated attacks refuse to touch anything that is not listed here.
+simulation:
+  vms: [victim]
+  attacker_address: 10.30.0.66
