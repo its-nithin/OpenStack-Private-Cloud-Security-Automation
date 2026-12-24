@@ -34,7 +34,27 @@ flowchart LR
 
 ## Results
 
-RESULTS_PLACEHOLDER
+Two versions of each attack ran three times on the live lab, next to six harmless activities that
+look similar. **All 36 attack runs were contained, and all 18 harmless runs were ignored.**
+
+| Scenario | Contained | Detected after | Decided in | Attacker blocked after detection |
+|---|---|---|---|---|
+| SSH brute force | 6/6 | 14.9 (3.0 to 26.0) | 0.8 (0.7 to 0.9) | 2.7 (2.5 to 3.0) |
+| Cryptominer | 6/6 | 5.4 (5.1 to 7.2) | 0.8 (0.7 to 1.0) | 2.5 (2.2 to 2.8) |
+| Lateral movement | 6/6 | 0.4 (0.3 to 0.6) | 0.8 (0.7 to 0.8) | 4.1 (4.0 to 5.7) |
+| Data exfiltration | 6/6 | 1.2 (0.2 to 4.2) | 0.8 (0.7 to 0.9) | 3.5 (3.4 to 3.6) |
+| Stolen API credential | 6/6 | 0.5 (0.5 to 0.6) | 0.9 (0.7 to 3.5) | 1.2 (1.0 to 3.6) |
+| Exposed admin service | 6/6 | 0.3 (0.2 to 0.4) | 1.0 (0.8 to 1.1) | 2.0 (1.8 to 2.2) |
+
+Seconds, as median (fastest to slowest). The last column leaves out the wait for approval, which a
+simulated approver gave after about a second. "Blocked" is measured from the attacker's side: the
+moment their session, transfer or login stopped working. The slow SSH attack pauses between guesses,
+which is why its detection takes longest. See [every attack and run](docs/results/evaluation.md).
+
+Repeating the runs paid off. In an earlier round, one revoked credential was not confirmed as
+revoked. The cause was a caching race in Keystone that let a disabled user log in again. It is fixed
+in the lab's configuration, and the simulated thief now tries it every time
+([details](lab/README.md#changes-from-a-standard-kolla-deployment)).
 
 ## Safeguards
 

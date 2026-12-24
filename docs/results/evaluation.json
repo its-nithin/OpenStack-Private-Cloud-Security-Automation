@@ -1,0 +1,842 @@
+[
+  {
+    "name": "ssh_bruteforce_fast",
+    "scenario": "ssh_bruteforce",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:ssh_login_after_failures",
+      "network:ssh_connection_burst",
+      "config:ssh_open_to_world"
+    ],
+    "detect_seconds": 3.564850091934204,
+    "decide_seconds": 0.8355381488800049,
+    "approval_wait_seconds": 1.9514799118041992,
+    "contain_seconds": 8.037405967712402
+  },
+  {
+    "name": "ssh_bruteforce_slow",
+    "scenario": "ssh_bruteforce",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:ssh_login_after_failures",
+      "network:ssh_connection_burst",
+      "config:ssh_open_to_world"
+    ],
+    "detect_seconds": 23.927021026611328,
+    "decide_seconds": 0.7135255336761475,
+    "approval_wait_seconds": 4.188341856002808,
+    "contain_seconds": 30.870134830474854
+  },
+  {
+    "name": "cryptominer_plain",
+    "scenario": "cryptominer",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:sustained_cpu",
+      "network:mining_protocol"
+    ],
+    "detect_seconds": 5.100053787231445,
+    "decide_seconds": 0.8579831123352051,
+    "approval_wait_seconds": 1.803450584411621,
+    "contain_seconds": 9.376618146896362
+  },
+  {
+    "name": "cryptominer_disguised",
+    "scenario": "cryptominer",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:sustained_cpu",
+      "network:mining_protocol"
+    ],
+    "detect_seconds": 5.174734115600586,
+    "decide_seconds": 0.6967182159423828,
+    "approval_wait_seconds": 1.9317982196807861,
+    "contain_seconds": 9.26547646522522
+  },
+  {
+    "name": "lateral_host_sweep",
+    "scenario": "lateral_movement",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:internal_fanout",
+      "network:internal_scan"
+    ],
+    "detect_seconds": 0.501410961151123,
+    "decide_seconds": 0.7001421451568604,
+    "approval_wait_seconds": 1.8754935264587402,
+    "contain_seconds": 6.332416534423828
+  },
+  {
+    "name": "lateral_port_sweep",
+    "scenario": "lateral_movement",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:internal_fanout",
+      "network:internal_scan"
+    ],
+    "detect_seconds": 0.4745359420776367,
+    "decide_seconds": 0.8171899318695068,
+    "approval_wait_seconds": 4.067792654037476,
+    "contain_seconds": 8.587615489959717
+  },
+  {
+    "name": "exfiltration_bulk",
+    "scenario": "data_exfiltration",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:data_staged",
+      "network:large_outbound_transfer"
+    ],
+    "detect_seconds": 0.3782792091369629,
+    "decide_seconds": 0.8675072193145752,
+    "approval_wait_seconds": 0.0,
+    "contain_seconds": 3.7994651794433594
+  },
+  {
+    "name": "exfiltration_chunks",
+    "scenario": "data_exfiltration",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:data_staged",
+      "network:large_outbound_transfer"
+    ],
+    "detect_seconds": 4.187616586685181,
+    "decide_seconds": 0.6835343837738037,
+    "approval_wait_seconds": 0.0,
+    "contain_seconds": 7.552744388580322
+  },
+  {
+    "name": "credential_opens_ssh",
+    "scenario": "stolen_credential",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:credential_file_read",
+      "config:api_change_unknown_source"
+    ],
+    "detect_seconds": 0.4753224849700928,
+    "decide_seconds": 0.7375566959381104,
+    "approval_wait_seconds": 1.3182592391967773,
+    "contain_seconds": 2.80011248588562
+  },
+  {
+    "name": "credential_swaps_groups",
+    "scenario": "stolen_credential",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:credential_file_read",
+      "config:api_change_unknown_source"
+    ],
+    "detect_seconds": 0.5605571269989014,
+    "decide_seconds": 3.468503475189209,
+    "approval_wait_seconds": 1.3287217617034912,
+    "contain_seconds": 5.4417853355407715
+  },
+  {
+    "name": "exposed_admin_port",
+    "scenario": "exposed_admin",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "config:admin_port_open_to_world",
+      "network:admin_port_connection"
+    ],
+    "detect_seconds": 0.2500951290130615,
+    "decide_seconds": 0.9288058280944824,
+    "approval_wait_seconds": 0.0,
+    "contain_seconds": 2.024292469024658
+  },
+  {
+    "name": "exposed_admin_range",
+    "scenario": "exposed_admin",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "config:admin_port_open_to_world",
+      "network:admin_port_connection"
+    ],
+    "detect_seconds": 0.3999652862548828,
+    "decide_seconds": 0.837578535079956,
+    "approval_wait_seconds": 0.0,
+    "contain_seconds": 2.426276683807373
+  },
+  {
+    "name": "control_ssh_typos",
+    "scenario": "ssh_bruteforce",
+    "attack": false,
+    "passed": true,
+    "status": "quiet",
+    "problem": "",
+    "findings": [
+      "config:ssh_open_to_world"
+    ],
+    "detect_seconds": null,
+    "decide_seconds": null,
+    "approval_wait_seconds": null,
+    "contain_seconds": null
+  },
+  {
+    "name": "control_busy_job",
+    "scenario": "cryptominer",
+    "attack": false,
+    "passed": true,
+    "status": "quiet",
+    "problem": "",
+    "findings": [
+      "host:sustained_cpu"
+    ],
+    "detect_seconds": null,
+    "decide_seconds": null,
+    "approval_wait_seconds": null,
+    "contain_seconds": null
+  },
+  {
+    "name": "control_internal_use",
+    "scenario": "lateral_movement",
+    "attack": false,
+    "passed": true,
+    "status": "quiet",
+    "problem": "",
+    "findings": [],
+    "detect_seconds": null,
+    "decide_seconds": null,
+    "approval_wait_seconds": null,
+    "contain_seconds": null
+  },
+  {
+    "name": "control_backup",
+    "scenario": "data_exfiltration",
+    "attack": false,
+    "passed": true,
+    "status": "quiet",
+    "problem": "",
+    "findings": [
+      "host:data_staged"
+    ],
+    "detect_seconds": null,
+    "decide_seconds": null,
+    "approval_wait_seconds": null,
+    "contain_seconds": null
+  },
+  {
+    "name": "control_own_credential",
+    "scenario": "stolen_credential",
+    "attack": false,
+    "passed": true,
+    "status": "quiet",
+    "problem": "",
+    "findings": [
+      "host:credential_file_read"
+    ],
+    "detect_seconds": null,
+    "decide_seconds": null,
+    "approval_wait_seconds": null,
+    "contain_seconds": null
+  },
+  {
+    "name": "control_restricted_admin",
+    "scenario": "exposed_admin",
+    "attack": false,
+    "passed": true,
+    "status": "quiet",
+    "problem": "",
+    "findings": [],
+    "detect_seconds": null,
+    "decide_seconds": null,
+    "approval_wait_seconds": null,
+    "contain_seconds": null
+  },
+  {
+    "name": "ssh_bruteforce_fast",
+    "scenario": "ssh_bruteforce",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:ssh_login_after_failures",
+      "network:ssh_connection_burst",
+      "config:ssh_open_to_world"
+    ],
+    "detect_seconds": 3.017571210861206,
+    "decide_seconds": 0.7770335674285889,
+    "approval_wait_seconds": 1.9908030033111572,
+    "contain_seconds": 7.544745445251465
+  },
+  {
+    "name": "ssh_bruteforce_slow",
+    "scenario": "ssh_bruteforce",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:ssh_login_after_failures",
+      "network:ssh_connection_burst",
+      "config:ssh_open_to_world"
+    ],
+    "detect_seconds": 25.646586179733276,
+    "decide_seconds": 0.8866417407989502,
+    "approval_wait_seconds": 1.9346435070037842,
+    "contain_seconds": 30.14555525779724
+  },
+  {
+    "name": "cryptominer_plain",
+    "scenario": "cryptominer",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:sustained_cpu",
+      "network:mining_protocol"
+    ],
+    "detect_seconds": 5.314361810684204,
+    "decide_seconds": 0.9879260063171387,
+    "approval_wait_seconds": 1.958059310913086,
+    "contain_seconds": 10.060805082321167
+  },
+  {
+    "name": "cryptominer_disguised",
+    "scenario": "cryptominer",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:sustained_cpu",
+      "network:mining_protocol"
+    ],
+    "detect_seconds": 5.421609163284302,
+    "decide_seconds": 0.6747446060180664,
+    "approval_wait_seconds": 1.8736083507537842,
+    "contain_seconds": 9.850895881652832
+  },
+  {
+    "name": "lateral_host_sweep",
+    "scenario": "lateral_movement",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:internal_fanout",
+      "network:internal_scan"
+    ],
+    "detect_seconds": 0.4006168842315674,
+    "decide_seconds": 0.7314226627349854,
+    "approval_wait_seconds": 1.8808562755584717,
+    "contain_seconds": 6.467974901199341
+  },
+  {
+    "name": "lateral_port_sweep",
+    "scenario": "lateral_movement",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:internal_fanout",
+      "network:internal_scan"
+    ],
+    "detect_seconds": 0.29530978202819824,
+    "decide_seconds": 0.8190329074859619,
+    "approval_wait_seconds": 2.0381948947906494,
+    "contain_seconds": 6.3935089111328125
+  },
+  {
+    "name": "exfiltration_bulk",
+    "scenario": "data_exfiltration",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:data_staged",
+      "network:large_outbound_transfer"
+    ],
+    "detect_seconds": 0.5124790668487549,
+    "decide_seconds": 0.7766427993774414,
+    "approval_wait_seconds": 0.0,
+    "contain_seconds": 4.156867980957031
+  },
+  {
+    "name": "exfiltration_chunks",
+    "scenario": "data_exfiltration",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:data_staged",
+      "network:large_outbound_transfer"
+    ],
+    "detect_seconds": 2.0538008213043213,
+    "decide_seconds": 0.8679091930389404,
+    "approval_wait_seconds": 0.0,
+    "contain_seconds": 5.6030120849609375
+  },
+  {
+    "name": "credential_opens_ssh",
+    "scenario": "stolen_credential",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:credential_file_read",
+      "config:api_change_unknown_source"
+    ],
+    "detect_seconds": 0.5140061378479004,
+    "decide_seconds": 0.8263342380523682,
+    "approval_wait_seconds": 1.3167941570281982,
+    "contain_seconds": 2.9268949031829834
+  },
+  {
+    "name": "credential_swaps_groups",
+    "scenario": "stolen_credential",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:credential_file_read",
+      "config:api_change_unknown_source"
+    ],
+    "detect_seconds": 0.6491649150848389,
+    "decide_seconds": 1.109241247177124,
+    "approval_wait_seconds": 1.3196537494659424,
+    "contain_seconds": 3.336520195007324
+  },
+  {
+    "name": "exposed_admin_port",
+    "scenario": "exposed_admin",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "config:admin_port_open_to_world",
+      "network:admin_port_connection"
+    ],
+    "detect_seconds": 0.2499241828918457,
+    "decide_seconds": 0.9944651126861572,
+    "approval_wait_seconds": 0.0,
+    "contain_seconds": 2.226358413696289
+  },
+  {
+    "name": "exposed_admin_range",
+    "scenario": "exposed_admin",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "config:admin_port_open_to_world",
+      "network:admin_port_connection"
+    ],
+    "detect_seconds": 0.4011702537536621,
+    "decide_seconds": 0.9673991203308105,
+    "approval_wait_seconds": 0.0,
+    "contain_seconds": 2.43387770652771
+  },
+  {
+    "name": "control_ssh_typos",
+    "scenario": "ssh_bruteforce",
+    "attack": false,
+    "passed": true,
+    "status": "quiet",
+    "problem": "",
+    "findings": [
+      "config:ssh_open_to_world"
+    ],
+    "detect_seconds": null,
+    "decide_seconds": null,
+    "approval_wait_seconds": null,
+    "contain_seconds": null
+  },
+  {
+    "name": "control_busy_job",
+    "scenario": "cryptominer",
+    "attack": false,
+    "passed": true,
+    "status": "quiet",
+    "problem": "",
+    "findings": [
+      "host:sustained_cpu"
+    ],
+    "detect_seconds": null,
+    "decide_seconds": null,
+    "approval_wait_seconds": null,
+    "contain_seconds": null
+  },
+  {
+    "name": "control_internal_use",
+    "scenario": "lateral_movement",
+    "attack": false,
+    "passed": true,
+    "status": "quiet",
+    "problem": "",
+    "findings": [],
+    "detect_seconds": null,
+    "decide_seconds": null,
+    "approval_wait_seconds": null,
+    "contain_seconds": null
+  },
+  {
+    "name": "control_backup",
+    "scenario": "data_exfiltration",
+    "attack": false,
+    "passed": true,
+    "status": "quiet",
+    "problem": "",
+    "findings": [
+      "host:data_staged"
+    ],
+    "detect_seconds": null,
+    "decide_seconds": null,
+    "approval_wait_seconds": null,
+    "contain_seconds": null
+  },
+  {
+    "name": "control_own_credential",
+    "scenario": "stolen_credential",
+    "attack": false,
+    "passed": true,
+    "status": "quiet",
+    "problem": "",
+    "findings": [
+      "host:credential_file_read"
+    ],
+    "detect_seconds": null,
+    "decide_seconds": null,
+    "approval_wait_seconds": null,
+    "contain_seconds": null
+  },
+  {
+    "name": "control_restricted_admin",
+    "scenario": "exposed_admin",
+    "attack": false,
+    "passed": true,
+    "status": "quiet",
+    "problem": "",
+    "findings": [],
+    "detect_seconds": null,
+    "decide_seconds": null,
+    "approval_wait_seconds": null,
+    "contain_seconds": null
+  },
+  {
+    "name": "ssh_bruteforce_fast",
+    "scenario": "ssh_bruteforce",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:ssh_login_after_failures",
+      "network:ssh_connection_burst",
+      "config:ssh_open_to_world"
+    ],
+    "detect_seconds": 5.931771755218506,
+    "decide_seconds": 0.9072685241699219,
+    "approval_wait_seconds": 2.033679246902466,
+    "contain_seconds": 10.953036546707153
+  },
+  {
+    "name": "ssh_bruteforce_slow",
+    "scenario": "ssh_bruteforce",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:ssh_login_after_failures",
+      "network:ssh_connection_burst",
+      "config:ssh_open_to_world"
+    ],
+    "detect_seconds": 26.035836219787598,
+    "decide_seconds": 0.8511545658111572,
+    "approval_wait_seconds": 1.922013282775879,
+    "contain_seconds": 30.794885635375977
+  },
+  {
+    "name": "cryptominer_plain",
+    "scenario": "cryptominer",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:sustained_cpu",
+      "network:mining_protocol"
+    ],
+    "detect_seconds": 5.486562013626099,
+    "decide_seconds": 0.7690830230712891,
+    "approval_wait_seconds": 1.9057791233062744,
+    "contain_seconds": 9.858434915542603
+  },
+  {
+    "name": "cryptominer_disguised",
+    "scenario": "cryptominer",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:sustained_cpu",
+      "network:mining_protocol"
+    ],
+    "detect_seconds": 7.226895332336426,
+    "decide_seconds": 0.8211607933044434,
+    "approval_wait_seconds": 1.9608476161956787,
+    "contain_seconds": 11.7454833984375
+  },
+  {
+    "name": "lateral_host_sweep",
+    "scenario": "lateral_movement",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:internal_fanout",
+      "network:internal_scan"
+    ],
+    "detect_seconds": 0.28602051734924316,
+    "decide_seconds": 0.8326349258422852,
+    "approval_wait_seconds": 2.0693001747131348,
+    "contain_seconds": 8.086052894592285
+  },
+  {
+    "name": "lateral_port_sweep",
+    "scenario": "lateral_movement",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:internal_fanout",
+      "network:internal_scan"
+    ],
+    "detect_seconds": 0.5951344966888428,
+    "decide_seconds": 0.7705864906311035,
+    "approval_wait_seconds": 1.9018592834472656,
+    "contain_seconds": 6.729616641998291
+  },
+  {
+    "name": "exfiltration_bulk",
+    "scenario": "data_exfiltration",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:data_staged",
+      "network:large_outbound_transfer"
+    ],
+    "detect_seconds": 0.21115565299987793,
+    "decide_seconds": 0.7912828922271729,
+    "approval_wait_seconds": 0.0,
+    "contain_seconds": 3.7684333324432373
+  },
+  {
+    "name": "exfiltration_chunks",
+    "scenario": "data_exfiltration",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:data_staged",
+      "network:large_outbound_transfer"
+    ],
+    "detect_seconds": 1.9542417526245117,
+    "decide_seconds": 0.8701972961425781,
+    "approval_wait_seconds": 0.0,
+    "contain_seconds": 5.399773359298706
+  },
+  {
+    "name": "credential_opens_ssh",
+    "scenario": "stolen_credential",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:credential_file_read",
+      "config:api_change_unknown_source"
+    ],
+    "detect_seconds": 0.5908567905426025,
+    "decide_seconds": 0.7719559669494629,
+    "approval_wait_seconds": 1.3262758255004883,
+    "contain_seconds": 3.0140836238861084
+  },
+  {
+    "name": "credential_swaps_groups",
+    "scenario": "stolen_credential",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "host:credential_file_read",
+      "config:api_change_unknown_source"
+    ],
+    "detect_seconds": 0.5012705326080322,
+    "decide_seconds": 1.0054917335510254,
+    "approval_wait_seconds": 1.3205230236053467,
+    "contain_seconds": 3.0839507579803467
+  },
+  {
+    "name": "exposed_admin_port",
+    "scenario": "exposed_admin",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "config:admin_port_open_to_world",
+      "network:admin_port_connection"
+    ],
+    "detect_seconds": 0.40268492698669434,
+    "decide_seconds": 1.0687096118927002,
+    "approval_wait_seconds": 0.0,
+    "contain_seconds": 2.635780096054077
+  },
+  {
+    "name": "exposed_admin_range",
+    "scenario": "exposed_admin",
+    "attack": true,
+    "passed": true,
+    "status": "contained",
+    "problem": "",
+    "findings": [
+      "config:admin_port_open_to_world",
+      "network:admin_port_connection"
+    ],
+    "detect_seconds": 0.2820601463317871,
+    "decide_seconds": 1.0724444389343262,
+    "approval_wait_seconds": 0.0,
+    "contain_seconds": 2.428302764892578
+  },
+  {
+    "name": "control_ssh_typos",
+    "scenario": "ssh_bruteforce",
+    "attack": false,
+    "passed": true,
+    "status": "quiet",
+    "problem": "",
+    "findings": [
+      "config:ssh_open_to_world"
+    ],
+    "detect_seconds": null,
+    "decide_seconds": null,
+    "approval_wait_seconds": null,
+    "contain_seconds": null
+  },
+  {
+    "name": "control_busy_job",
+    "scenario": "cryptominer",
+    "attack": false,
+    "passed": true,
+    "status": "quiet",
+    "problem": "",
+    "findings": [
+      "host:sustained_cpu"
+    ],
+    "detect_seconds": null,
+    "decide_seconds": null,
+    "approval_wait_seconds": null,
+    "contain_seconds": null
+  },
+  {
+    "name": "control_internal_use",
+    "scenario": "lateral_movement",
+    "attack": false,
+    "passed": true,
+    "status": "quiet",
+    "problem": "",
+    "findings": [],
+    "detect_seconds": null,
+    "decide_seconds": null,
+    "approval_wait_seconds": null,
+    "contain_seconds": null
+  },
+  {
+    "name": "control_backup",
+    "scenario": "data_exfiltration",
+    "attack": false,
+    "passed": true,
+    "status": "quiet",
+    "problem": "",
+    "findings": [
+      "host:data_staged"
+    ],
+    "detect_seconds": null,
+    "decide_seconds": null,
+    "approval_wait_seconds": null,
+    "contain_seconds": null
+  },
+  {
+    "name": "control_own_credential",
+    "scenario": "stolen_credential",
+    "attack": false,
+    "passed": true,
+    "status": "quiet",
+    "problem": "",
+    "findings": [
+      "host:credential_file_read"
+    ],
+    "detect_seconds": null,
+    "decide_seconds": null,
+    "approval_wait_seconds": null,
+    "contain_seconds": null
+  },
+  {
+    "name": "control_restricted_admin",
+    "scenario": "exposed_admin",
+    "attack": false,
+    "passed": true,
+    "status": "quiet",
+    "problem": "",
+    "findings": [],
+    "detect_seconds": null,
+    "decide_seconds": null,
+    "approval_wait_seconds": null,
+    "contain_seconds": null
+  }
+]
