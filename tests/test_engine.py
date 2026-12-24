@@ -4,12 +4,13 @@ import time
 import pytest
 from fakes import FakeCloud
 
-from secauto.approvals import Approvals
+from secauto.approvals import ApprovalError, Approvals
 from secauto.correlator import Correlator
 from secauto.engine import Engine
 from secauto.journal import Journal
 from secauto.models import Decision, Evidence, Finding, Rule
 from secauto.responder import Responder
+from secauto.storage import Records
 
 FINDINGS = [
     Finding(evidence=Evidence.HOST, kind="sustained_cpu", resource="victim", at=1),
@@ -42,6 +43,7 @@ class Setup:
         self.cloud.add_vm("victim", ["open"])
         self.approvals = Approvals(tmp_path / "approvals", ttl=5)
         self.journal = Journal(tmp_path / "journal")
+        self.incidents = Records(tmp_path / "incidents")
         self.management = True
 
     def engine(self, policy=None, contained=lambda plan: True, on_request=None):
@@ -51,6 +53,7 @@ class Setup:
             Correlator(),
             policy or Policy(),
             self.approvals,
+            self.incidents,
             responder,
             contained,
             on_request=on_request,
@@ -163,3 +166,93 @@ def test_after_a_manual_rollback_a_new_attack_is_seen(setup):
     engine.responder.rollback(response.change_id)
     engine.close_released()
     assert len([i for f in FINDINGS for i in engine.feed(f)]) == 1
+
+
+class Killed(BaseException):
+    """Stands in for the process dying: nothing after it runs."""
+
+
+def killed(*_):
+    raise Killed
+
+
+def test_an_attack_is_not_forgotten_when_the_platform_dies_waiting_for_approval(setup):
+    engine = setup.engine(on_request=killed)
+    found = incident(engine)
+    with pytest.raises(Killed):
+        engine.respond(found)
+    assert setup.engine().unfinished() == [found]
+
+
+def test_an_attack_is_not_forgotten_when_the_platform_dies_during_a_change(setup):
+    engine = setup.engine(Policy(requires_approval=False))
+    found = incident(engine)
+    engine.responder._probe = killed
+    with pytest.raises(Killed):
+        engine.respond(found)
+    restarted = setup.engine(on_request=lambda r, i, p: setup.approvals.approve(r, "alice"))
+    assert [r.status for r in restarted.responder.recover()] == ["rolled_back"]
+    assert setup.groups == ("open",)
+    (again,) = restarted.unfinished()
+    assert restarted.respond(again, resumed=True).status == "contained"
+    assert restarted.unfinished() == []
+
+
+@pytest.mark.parametrize("policy", [Policy(requires_approval=False), Policy(allow=False)])
+def test_a_finished_response_is_not_repeated(setup, policy):
+    engine = setup.engine(policy)
+    engine.respond(incident(engine))
+    assert setup.engine().unfinished() == []
+
+
+def test_a_resumed_response_always_needs_a_person(setup):
+    """Its evidence is from before the restart, so even an automatic response must wait."""
+    asked = []
+
+    def on_request(request, incident, plan):
+        asked.append(request)
+        setup.approvals.deny(request, "bob")
+
+    engine = setup.engine(Policy(requires_approval=False), on_request=on_request)
+    assert engine.respond(incident(engine), resumed=True).status == "denied"
+    assert asked and setup.groups == ("open",)
+
+
+def test_requests_from_before_a_restart_are_cancelled(setup):
+    engine = setup.engine(on_request=killed)
+    with pytest.raises(Killed):
+        engine.respond(incident(engine))
+    (old,) = setup.approvals.pending()
+    setup.engine().unfinished()
+    assert setup.approvals.pending() == []
+    with pytest.raises(ApprovalError, match="denied"):
+        setup.approvals.approve(old["id"], "alice")
+
+
+def test_stopping_waits_for_a_change_in_progress_and_allows_no_more(setup):
+    engine = setup.engine(Policy(requires_approval=False))
+    changing, finish = threading.Event(), threading.Event()
+
+    def probe(vm):
+        changing.set()
+        finish.wait(2)
+        return True
+
+    engine.responder._probe = probe
+    found = incident(engine)
+    worker = threading.Thread(target=engine.respond, args=(found,), daemon=True)
+    worker.start()
+    assert changing.wait(2)
+    threading.Timer(0.1, finish.set).start()
+    engine.responder.stop()
+    assert setup.journal.all()[0]["status"] == "applied"
+
+
+def test_an_attack_that_was_already_contained_is_not_raised_again(setup):
+    engine = setup.engine(Policy(requires_approval=False), contained=killed)
+    with pytest.raises(Killed):
+        engine.respond(incident(engine))
+    restarted = setup.engine()
+    assert restarted.responder.recover() == []
+    assert restarted.unfinished() == []
+    assert setup.groups != ("open",)

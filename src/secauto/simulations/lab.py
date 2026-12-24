@@ -21,7 +21,7 @@ class NotAllowed(Exception):
     pass
 
 
-def wait_for_quiet(operator: str, tries: int = 80, table: str = "/proc/net/tcp") -> str:
+def wait_for_quiet(operator: str, tries: int = 240, table: str = "/proc/net/tcp") -> str:
     """A command that waits for the VM's connections to end, and says "quiet" if they do.
 
     The kernel goes on sending a killed program's last data for a while, which would look like new
@@ -64,6 +64,8 @@ class Lab:
         self.run(
             f"for p in {FOLDER}/*.pid; do [ -f $p ] && sudo kill -9 -- -$(cat $p); done 2>/dev/null; "
             f"rm -rf {FOLDER} /tmp/sim-*; mkdir -p {FOLDER}; "
+            # Give up on a cut connection within seconds. The default is many minutes.
+            "sudo sysctl -qw net.ipv4.tcp_retries2=5; "
             # Record every read, not just the first one a day.
             "sudo mount -o remount,strictatime /; "
             f"echo {base64.b64encode(credential).decode()} | base64 -d > {path}; chmod 600 {path}"
@@ -102,7 +104,7 @@ class Lab:
     # --- Activity inside the VM -------------------------------------------------------------
 
     def run(self, command: str) -> str:
-        return ssh.run(self.settings.management, self.address, command, timeout=60)
+        return ssh.run(self.settings.management, self.address, command, timeout=130)
 
     def plant(self, name: str, script: str) -> None:
         """Start a background script in the VM, standing in for an intruder's foothold."""

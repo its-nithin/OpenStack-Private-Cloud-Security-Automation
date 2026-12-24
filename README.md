@@ -65,8 +65,9 @@ in the lab's configuration, and the simulated thief now tries it every time
 - **Failure means no action.** If the policy engine is missing, slow or returns nonsense, the
   response is refused.
 - **Protected resources are refused**, by name or ID.
-- **The original state is on disk before the first change.** Changes left unfinished by a crash are
-  undone the next time `secauto watch` starts.
+- **A crash does not lose an incident.** The original state is on disk before the first change, and an incident
+  stays on disk until its response ends. After a restart, `secauto watch` undoes unconfirmed changes
+  and asks again about unfinished attacks ([tested on the lab](docs/results/crash-recovery.md)).
 - **Management access is tested after every change** with a new SSH session. If it fails, everything
   is put back.
 - **Least privilege.** The platform's login can manage one project and the users of one domain. It is

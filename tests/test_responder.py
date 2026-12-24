@@ -319,3 +319,40 @@ def test_two_changes_never_overlap(cloud, make):
     [t.start() for t in threads]
     [t.join() for t in threads]
     assert len(overlap) == 4 and not any(overlap)
+
+
+def test_rollback_restores_the_groups_that_still_exist(cloud, make):
+    responder = make()
+    change = responder.execute(responder.plan(incident(), "quarantine_vm")).change_id
+    del cloud.groups["extra"]  # someone deleted it while the VM was quarantined
+    result = responder.rollback(change)
+    assert (result.status, groups(cloud)) == ("rolled_back", [("open",), ("open",)])
+    assert "extra" in result.reason
+
+
+def test_rollback_never_leaves_a_port_without_any_group(cloud, make):
+    responder = make()
+    change = responder.execute(responder.plan(incident(), "quarantine_vm")).change_id
+    quarantined = groups(cloud)
+    cloud.groups.clear()
+    cloud.groups.update({g: {} for g in quarantined[0]})
+    assert responder.rollback(change).status == "rollback_failed"
+    assert groups(cloud) == quarantined
+
+
+def test_recovery_does_not_lift_a_newer_confirmed_change(cloud, make, tmp_path):
+    responder = make()
+    old = responder.execute(responder.plan(incident(), "restrict_outbound")).change_id
+    responder.execute(responder.plan(incident(), "quarantine_vm"))
+    Journal(tmp_path / "journal").update(old, status="rollback_failed")
+    quarantined = groups(cloud)
+    assert responder.recover() == []
+    assert groups(cloud) == quarantined
+
+
+def test_rollback_does_not_need_a_rules_group_that_was_deleted(cloud, make):
+    responder = make()
+    change = responder.execute(responder.plan(incident(rule_ids=["r-admin"]), "remove_rule")).change_id
+    del cloud.groups["open"]  # the rule went with it, so there is nothing to put back
+    result = responder.rollback(change)
+    assert result.status == "rolled_back" and "open" in result.reason

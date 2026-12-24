@@ -25,6 +25,7 @@ from secauto.sensors import config as config_sensor
 from secauto.sensors import network as network_sensor
 from secauto.sensors.host import HostParser, remote_script
 from secauto.settings import Settings
+from secauto.storage import Records
 
 log = logging.getLogger(__name__)
 RULE_POLL_SECONDS = 1.0
@@ -181,6 +182,7 @@ def make_engine(
         Correlator(settings.detection.window),
         PolicyEngine(policies, context),
         make_approvals(settings),
+        Records(settings.state_dir / "incidents"),
         make_responder(settings, cloud, management_cidr),
         Probes(settings, cloud).contained,
         **callbacks,

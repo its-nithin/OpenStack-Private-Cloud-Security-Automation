@@ -14,6 +14,7 @@ from secauto.detectors import Detector
 from secauto.models import Decision, Event, Finding, Incident, Model
 from secauto.policy import PolicyEngine
 from secauto.responder import Plan, PlanChanged, Responder
+from secauto.storage import Records
 
 log = logging.getLogger(__name__)
 MAX_PLANS = 3
@@ -37,6 +38,7 @@ class Engine:
         correlator: Correlator,
         policy: PolicyEngine,
         approvals: Approvals,
+        incidents: Records,
         responder: Responder,
         contained: Callable[[Plan], bool | None],
         on_finding: Callable[[Finding], None] | None = None,
@@ -48,6 +50,7 @@ class Engine:
         self._correlator = correlator
         self._policy = policy
         self._approvals = approvals
+        self._incidents = incidents
         self._contained = contained
         self._on_finding = on_finding
         self._on_request = on_request
@@ -63,16 +66,43 @@ class Engine:
                 incidents += self._correlator.add(finding)
         return incidents
 
-    def respond(self, incident: Incident) -> Response:
+    def respond(self, incident: Incident, resumed: bool = False) -> Response:
+        """Deal with an incident. One `resumed` after a restart always needs a person's approval."""
         response = {"incident": incident, "times": {"detected": time.time()}}
+        self._remember(incident, "open")
         try:
-            return Response(**response, **self._respond(incident, response["times"]))
+            result = Response(**response, **self._respond(incident, response["times"], resumed))
         except Exception as error:
             log.exception("the response to %s failed", incident.scenario)
-            return Response(**response, status="failed", reason=str(error))
+            result = Response(**response, status="failed", reason=str(error))
+        self._remember(incident, result.status)
+        return result
 
-    def _respond(self, incident: Incident, times: dict[str, float]) -> dict:
+    def unfinished(self) -> list[Incident]:
+        """Incidents that were still being dealt with when the platform stopped. Call at startup."""
+        for request in self._approvals.pending():
+            self._approvals.deny(request["id"], "the platform restarted")
+        incidents = []
+        for record in self._incidents.all():
+            if record["status"] != "open":
+                continue
+            incident = Incident.model_validate(record["incident"])
+            if self.responder.contains(incident.id):
+                self._remember(incident, "contained")
+            else:
+                incidents.append(incident)
+        return incidents
+
+    def _remember(self, incident: Incident, status: str) -> None:
+        self._incidents.save(
+            incident.id,
+            {"status": status, "created_at": incident.at, "incident": incident.model_dump(mode="json")},
+        )
+
+    def _respond(self, incident: Incident, times: dict[str, float], resumed: bool) -> dict:
         decision = self._policy.decide(incident, self.responder.target(incident))
+        if resumed:
+            decision = decision.model_copy(update={"requires_approval": True})
         times["decided"] = time.time()
         if not decision.allow:
             return {"status": "refused", "decision": decision, "reason": "; ".join(decision.reasons)}
