@@ -88,6 +88,41 @@ def test_a_stopped_listener_frees_its_port_at_once():
             simulation.stop()
 
 
+def evaluator_with(make_engine):
+    evaluator = Evaluator.__new__(Evaluator)
+    evaluator._lab = SimpleNamespace(reset=lambda: None)
+    evaluator._say = lambda text: None
+    evaluator._settle = lambda: None
+    evaluator._make_engine = make_engine
+    return evaluator
+
+
+@pytest.mark.parametrize("finding, status", [("network:internal_scan", "error"), ("config:x", "missed")])
+def test_activity_left_from_an_earlier_run_spoils_the_next(finding, status):
+    """Only configuration, which is part of the scene, may be noticed before the attack starts."""
+
+    class Quiet(Simulation):
+        name, scenario = "quiet", "ssh_bruteforce"
+
+        def begin(self):
+            pass
+
+    noticed = {}
+
+    def make_engine(findings):
+        noticed["findings"] = findings
+
+    def warm_up(engine, seconds):
+        noticed["findings"][finding] = None
+        return []
+
+    evaluator = evaluator_with(make_engine)
+    evaluator._warm_up = warm_up
+    evaluator._pump = lambda *args, **kwargs: []
+    run, _ = evaluator.run(Quiet)
+    assert run.status == status
+
+
 def test_a_crash_is_a_failed_run_not_the_end_of_the_evaluation():
     class Broken(Simulation):
         name, scenario = "broken", "ssh_bruteforce"
@@ -95,9 +130,5 @@ def test_a_crash_is_a_failed_run_not_the_end_of_the_evaluation():
         def prepare(self):
             raise OSError("no such thing")
 
-    evaluator = Evaluator.__new__(Evaluator)
-    evaluator._lab = SimpleNamespace(reset=lambda: None)
-    evaluator._say = lambda text: None
-    evaluator._make_engine = lambda findings: None
-    run, _ = evaluator.run(Broken)
+    run, _ = evaluator_with(lambda findings: None).run(Broken)
     assert (run.passed, run.status, run.problem) == (False, "error", "OSError: no such thing")

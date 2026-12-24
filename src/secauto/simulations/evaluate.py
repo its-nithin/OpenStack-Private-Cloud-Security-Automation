@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import queue
 import statistics
@@ -18,6 +19,7 @@ from secauto.simulations.attacks import Simulation
 from secauto.simulations.lab import Lab
 
 log = logging.getLogger(__name__)
+SETTLE_SECONDS = 2.0
 WARM_UP_SECONDS = 2.0
 DETECT_TIMEOUT = 60.0
 CONTROL_SECONDS = 25.0
@@ -92,10 +94,13 @@ class Evaluator:
         attack = simulation(self._lab)
         findings: dict[str, None] = {}
         try:
+            self._settle()
             engine = self._make_engine(findings)
             attack.prepare()
-            if early := self._drain(engine, WARM_UP_SECONDS):
+            if early := self._warm_up(engine, WARM_UP_SECONDS):
                 raise RuntimeError(f"{early[0].scenario} was reported before anything happened")
+            if stale := [f for f in findings if not f.startswith("config:")]:
+                raise RuntimeError(f"activity was left over from an earlier run: {', '.join(stale)}")
             findings.clear()
             self._say(f"{attack.name}: started")
             began = attack.start()
@@ -141,10 +146,15 @@ class Evaluator:
             approvals = make_approvals(self._settings)
             threading.Timer(self._approver_delay, approvals.approve, (request, SIMULATED_APPROVER)).start()
 
-    def _drain(self, engine, seconds: float) -> list:
-        """Discard old events, then feed new ones for a while."""
-        while not self._sensors.events.empty():
-            self._sensors.events.get_nowait()
+    def _settle(self) -> None:
+        """Let the last run's activity die down, and discard what the sensors still report of it."""
+        deadline = time.monotonic() + SETTLE_SECONDS
+        while (left := deadline - time.monotonic()) > 0:
+            with contextlib.suppress(queue.Empty):
+                self._sensors.events.get(timeout=left)
+
+    def _warm_up(self, engine, seconds: float) -> list:
+        """Let the platform see the scene before the attack starts."""
         return self._pump(engine, until=time.monotonic() + seconds)
 
     def _pump(self, engine, until: float, stop=lambda: False) -> list:
