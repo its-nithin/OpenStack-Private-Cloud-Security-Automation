@@ -1,4 +1,8 @@
-"""Checks made with real traffic, because an API saying "done" does not prove anything changed."""
+"""Checks made with real traffic, because an API saying "done" does not prove anything changed.
+
+The exception is a revoked user: the platform does not hold their token, so it can only ask Keystone
+whether they are disabled. The simulations check that a real token stops working.
+"""
 
 from __future__ import annotations
 

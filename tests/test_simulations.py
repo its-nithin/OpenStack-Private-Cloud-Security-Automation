@@ -1,3 +1,4 @@
+import json
 import socket
 import time
 from pathlib import Path
@@ -6,11 +7,14 @@ from types import SimpleNamespace
 import pytest
 
 from secauto.correlator import SCENARIOS
+from secauto.engine import Response
+from secauto.models import Evidence, Finding, Incident
 from secauto.settings import Settings
 from secauto.simulations.attacks import ATTACKS, CONTROLS, Simulation
 from secauto.simulations.evaluate import Evaluator, Run, summarize
 from secauto.simulations.lab import Lab, NotAllowed
 from secauto.simulations.monitor import Monitor
+from secauto.simulations.report import markdown, save
 
 SETTINGS = Settings.load(Path(__file__).parents[1] / "config" / "lab.yaml")
 
@@ -132,3 +136,78 @@ def test_a_crash_is_a_failed_run_not_the_end_of_the_evaluation():
 
     run, _ = evaluator_with(lambda findings: None).run(Broken)
     assert (run.passed, run.status, run.problem) == (False, "error", "OSError: no such thing")
+
+
+def test_the_report_shows_detection_decision_and_containment():
+    runs = [run()]
+    text = markdown(summarize(runs), runs)
+    assert "simulated approver" in text and "{" not in text
+    assert "| Detected after | Decided in |" in text
+    assert "| 1.0 (1.0 to 1.0) | 0.1 (0.1 to 0.1) |" in text
+
+
+def attack_result(blocked, attack_problem="", status="contained"):
+    """Run `_attack` with a scripted engine: detected at 10, approved at 12."""
+    findings = (
+        Finding(evidence=Evidence.CONFIG, kind="open", resource="victim", at=9),
+        Finding(evidence=Evidence.NETWORK, kind="visit", resource="victim", at=10),
+    )
+    incident = Incident(scenario="ssh_bruteforce", resource="victim", key=None, at=10, findings=findings)
+    times = {"detected": 10.0, "decided": 10.5, "approved": 12.0, "applied": 14.0, "verified": 15.0}
+    response = Response(incident=incident, status=status, approved_by="x", times=times)
+    evaluator = evaluator_with(None)
+    evaluator._pump = lambda *args, **kwargs: [incident]
+    evaluator._wait_blocked = lambda attack: blocked
+    attack = SimpleNamespace(name="a", scenario="ssh_bruteforce", problem=attack_problem)
+    return evaluator._attack(SimpleNamespace(respond=lambda i: response), attack, 9.5, {})[0]
+
+
+def test_a_contained_attack_passes_and_keeps_all_its_evidence():
+    result = attack_result(blocked=12.5)
+    assert result.passed
+    assert result.findings == ("config:open", "network:visit")
+
+
+def test_an_attack_that_died_before_the_response_does_not_count():
+    result = attack_result(blocked=10.2)
+    assert not result.passed and "before" in result.problem
+
+
+def test_an_attack_that_could_not_do_its_job_does_not_count():
+    result = attack_result(blocked=12.5, attack_problem="the change was refused")
+    assert not result.passed and result.problem == "the change was refused"
+
+
+def test_unexpected_errors_inside_an_attack_are_kept():
+    class Wrong(Simulation):
+        name = "wrong"
+
+        def begin(self):
+            raise RuntimeError("an outsider got in")
+
+    attack = Wrong(None)
+    attack._run()
+    assert attack.problem == "RuntimeError: an outsider got in"
+
+
+def test_a_failed_reset_is_a_failed_run():
+    class Quiet(Simulation):
+        name, scenario = "quiet", "ssh_bruteforce"
+
+    def reset():
+        raise OSError("the lab is gone")
+
+    evaluator = evaluator_with(lambda findings: None)
+    evaluator._lab = SimpleNamespace(reset=reset)
+    evaluator._warm_up = lambda *args: []
+    evaluator._pump = lambda *args, **kwargs: []
+    result, _ = evaluator.run(Quiet)
+    assert (result.passed, result.status) == (False, "error") and "the lab is gone" in result.problem
+
+
+def test_results_are_saved_after_every_run(tmp_path):
+    output = tmp_path / "new" / "folder" / "report.md"
+    save(output, [run()])
+    save(output, [run(), run(detect=2.0)])
+    assert len(json.loads(output.with_suffix(".json").read_text())) == 2
+    assert "| a | 2/2 |" in output.read_text()

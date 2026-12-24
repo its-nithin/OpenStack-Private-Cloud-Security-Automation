@@ -23,6 +23,7 @@ SETTLE_SECONDS = 2.0
 WARM_UP_SECONDS = 2.0
 DETECT_TIMEOUT = 60.0
 CONTROL_SECONDS = 25.0
+CLOCK_SLACK_SECONDS = 1.0  # a steady stream's end is only known to within a few beats
 SIMULATED_APPROVER = "simulated approver"
 
 Range = tuple[float, float, float]
@@ -57,6 +58,7 @@ class Summary(Model):
     runs: int
     passed: int
     detect: Range | None
+    decide: Range | None
     respond: Range | None
     contain: Range | None
 
@@ -92,6 +94,17 @@ class Evaluator:
 
     def run(self, simulation: type[Simulation]) -> tuple[Run, Response | None]:
         attack = simulation(self._lab)
+        run, response = self._run(attack)
+        attack.stop()
+        try:
+            self._lab.reset()
+        except Exception as error:
+            log.exception("could not reset the lab after %s", attack.name)
+            problem = f"could not reset the lab: {type(error).__name__}: {error}"
+            run = run.model_copy(update={"passed": False, "status": "error", "problem": problem})
+        return run, response
+
+    def _run(self, attack: Simulation) -> tuple[Run, Response | None]:
         findings: dict[str, None] = {}
         try:
             self._settle()
@@ -120,9 +133,6 @@ class Evaluator:
                 problem=problem,
                 findings=tuple(findings),
             ), None
-        finally:
-            attack.stop()
-            self._lab.reset()
 
     def _make_engine(self, findings: dict[str, None]):
         return make_engine(
@@ -173,6 +183,8 @@ class Evaluator:
         problem = ""
         if incidents:
             problem = f"false alarm: {incidents[0].scenario}"
+        elif control.problem:
+            problem = control.problem
         elif not control.monitor.successes:
             problem = "the harmless activity never happened, so this proves nothing"
         self._say(f"  result    {problem or 'no incident, as expected'}")
@@ -203,8 +215,12 @@ class Evaluator:
         problem = response.reason
         if incident.scenario != attack.scenario:
             problem = f"detected as {incident.scenario}"
+        elif attack.problem:
+            problem = attack.problem
         elif response.status == "contained" and blocked is None:
             problem = "the attack still works"
+        elif blocked and blocked < times["approved"] - CLOCK_SLACK_SECONDS:
+            problem = "the attack stopped before the response, so the platform did not stop it"
         if response.change_id and response.status != "rolled_back":
             undone = make_responder(self._settings, self._cloud).rollback(response.change_id)
             if undone.status != "rolled_back":
@@ -215,7 +231,7 @@ class Evaluator:
             passed=response.status == "contained" and not problem,
             status=response.status,
             problem=problem,
-            findings=tuple(findings),
+            findings=tuple(dict.fromkeys(f"{f.evidence}:{f.kind}" for f in incident.findings)),
             detect_seconds=times["detected"] - began,
             decide_seconds=times["decided"] - times["detected"] if "decided" in times else None,
             approval_wait_seconds=approved - times["decided"] if approved and response.approved_by else 0.0,
@@ -256,6 +272,7 @@ def _summary(runs: list[Run]) -> Summary:
         runs=len(runs),
         passed=sum(r.passed for r in runs),
         detect=_range([r.detect_seconds for r in good]),
+        decide=_range([r.decide_seconds for r in good]),
         respond=_range([r.respond_seconds for r in good]),
         contain=_range([r.contain_seconds for r in good]),
     )

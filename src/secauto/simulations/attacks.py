@@ -18,9 +18,10 @@ from urllib.parse import urlsplit
 import paramiko
 import yaml
 
-from secauto.simulations.lab import Lab
+from secauto.simulations.lab import GROUP_PREFIX, Lab
 from secauto.simulations.monitor import Monitor
 
+BACKDOOR = f"{GROUP_PREFIX}backdoor"
 PASSWORD = "gocubsgo"  # noqa: S105 - CirrOS ships with this, and says so on its login screen
 
 
@@ -33,6 +34,8 @@ class Simulation:
     def __init__(self, lab: Lab):
         self.lab = lab
         self.monitor = Monitor(self.beat)
+        self.problem = ""
+        """Why this run proves nothing, if it does not."""
         self._stop = threading.Event()
         self._sockets: list = []
 
@@ -54,6 +57,8 @@ class Simulation:
         except (OSError, EOFError, paramiko.SSHException):
             if not self._stop.is_set():
                 self.monitor.failure(time.time())
+        except Exception as error:
+            self.problem = f"{type(error).__name__}: {error}"
 
     def stop(self) -> None:
         self._stop.set()
@@ -360,6 +365,29 @@ class StolenCredential(Simulation):
     def change(self, token: str) -> None:
         raise NotImplementedError
 
+    def _open_to_world(self, token: str, group: str, low: int, high: int | None = None) -> None:
+        self._must(
+            token,
+            "POST",
+            "/v2.0/security-group-rules",
+            {
+                "security_group_rule": {
+                    "security_group_id": group,
+                    "direction": "ingress",
+                    "protocol": "tcp",
+                    "port_range_min": low,
+                    "port_range_max": high or low,
+                    "remote_ip_prefix": "0.0.0.0/0",
+                }
+            },
+        )
+
+    def _must(self, token: str, method: str, path: str, body: dict) -> dict:
+        status, answer = self._neutron(token, method, path, body)
+        if status not in (200, 201):
+            raise RuntimeError(f"the attacker's {method} {path} got {status}")
+        return answer
+
     def _token(self, auth: dict) -> str:
         url = urlsplit(auth["auth_url"])
         body = {
@@ -395,21 +423,7 @@ class StolenCredentialOpensSsh(StolenCredential):
     name = "credential_opens_ssh"
 
     def change(self, token):
-        self._neutron(
-            token,
-            "POST",
-            "/v2.0/security-group-rules",
-            {
-                "security_group_rule": {
-                    "security_group_id": self._group,
-                    "direction": "ingress",
-                    "protocol": "tcp",
-                    "port_range_min": 22,
-                    "port_range_max": 22,
-                    "remote_ip_prefix": "0.0.0.0/0",
-                }
-            },
-        )
+        self._open_to_world(token, self._group, 22)
 
 
 class StolenCredentialSwapsGroups(StolenCredential):
@@ -418,14 +432,14 @@ class StolenCredentialSwapsGroups(StolenCredential):
     name = "credential_swaps_groups"
 
     def change(self, token):
-        _, made = self._neutron(
-            token, "POST", "/v2.0/security-groups", {"security_group": {"name": "secauto-sim-backdoor"}}
-        )
-        self._neutron(
+        made = self._must(token, "POST", "/v2.0/security-groups", {"security_group": {"name": BACKDOOR}})
+        group = made["security_group"]["id"]
+        self._open_to_world(token, group, 1, 65535)
+        self._must(
             token,
             "PUT",
             f"/v2.0/ports/{self._port.id}",
-            {"port": {"security_groups": [*self._port.group_ids, made["security_group"]["id"]]}},
+            {"port": {"security_groups": [*self._port.group_ids, group]}},
         )
 
 

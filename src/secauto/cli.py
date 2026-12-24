@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import getpass
-import json
 import logging
 import queue
 import sys
@@ -189,20 +188,15 @@ def _attack(settings: Settings, arguments) -> int:
 def _evaluate(settings: Settings, arguments) -> int:
     from secauto.simulations.attacks import ATTACKS, CONTROLS
     from secauto.simulations.evaluate import Evaluator, summarize
-    from secauto.simulations.report import markdown
+    from secauto.simulations.report import markdown, save
 
     runs = []
-    with Evaluator(
-        settings, make_cloud(settings), arguments.policies, settings.simulation.vms[0], say=_say
-    ) as evaluator:
+    cloud = make_cloud(settings)
+    with Evaluator(settings, cloud, arguments.policies, settings.simulation.vms[0], say=_say) as evaluator:
         for _ in range(arguments.repeat):
             for simulation in [*ATTACKS, *CONTROLS]:
                 runs.append(evaluator.run(simulation)[0])
-    report = markdown(summarize(runs), runs)
-    print(report)
-    if arguments.output:
-        arguments.output.write_text(report)
-        arguments.output.with_suffix(".json").write_text(
-            json.dumps([r.model_dump() for r in runs], indent=2) + "\n"
-        )
+                if arguments.output:
+                    save(arguments.output, runs)
+    print(markdown(summarize(runs), runs))
     return 0 if all(r.passed for r in runs) else 1
