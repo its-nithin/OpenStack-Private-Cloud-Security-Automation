@@ -12,7 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from secauto.engine import Response
-from secauto.models import Model
+from secauto.models import ArpRequest, Model
 from secauto.runtime import Sensors, make_approvals, make_engine, make_responder
 from secauto.settings import Settings
 from secauto.simulations.attacks import Simulation
@@ -157,11 +157,16 @@ class Evaluator:
             threading.Timer(self._approver_delay, approvals.approve, (request, SIMULATED_APPROVER)).start()
 
     def _settle(self) -> None:
-        """Let the last run's activity die down, and discard what the sensors still report of it."""
-        deadline = time.monotonic() + SETTLE_SECONDS
-        while (left := deadline - time.monotonic()) > 0:
+        """Discard what the sensors still report of the last run, until the VM falls quiet.
+
+        After a scan is killed, the VM's kernel goes on looking for the hosts for a few seconds.
+        """
+        now = time.monotonic()
+        quiet_at, give_up_at = now + SETTLE_SECONDS, now + 10 * SETTLE_SECONDS
+        while (now := time.monotonic()) < min(quiet_at, give_up_at):
             with contextlib.suppress(queue.Empty):
-                self._sensors.events.get(timeout=left)
+                if isinstance(self._sensors.events.get(timeout=quiet_at - now), ArpRequest):
+                    quiet_at = time.monotonic() + SETTLE_SECONDS
 
     def _warm_up(self, engine, seconds: float) -> list:
         """Let the platform see the scene before the attack starts."""

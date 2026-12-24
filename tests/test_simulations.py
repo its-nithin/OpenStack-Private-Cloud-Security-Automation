@@ -1,5 +1,7 @@
 import json
+import queue
 import socket
+import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -8,7 +10,7 @@ import pytest
 
 from secauto.correlator import SCENARIOS
 from secauto.engine import Response
-from secauto.models import Evidence, Finding, Incident
+from secauto.models import ArpRequest, Evidence, Finding, Incident
 from secauto.settings import Settings
 from secauto.simulations.attacks import ATTACKS, CONTROLS, Simulation, StolenCredentialOpensSsh
 from secauto.simulations.evaluate import Evaluator, Run, summarize
@@ -252,3 +254,21 @@ def test_a_refused_login_is_an_error_not_an_empty_token():
     auth = {"auth_url": "http://x:5000", "application_credential_id": "", "application_credential_secret": ""}
     with pytest.raises(PermissionError):
         attack._token(auth)
+
+
+def test_settling_waits_until_the_vm_stops_looking_for_hosts(monkeypatch):
+    monkeypatch.setattr("secauto.simulations.evaluate.SETTLE_SECONDS", 0.2)
+    events = queue.Queue()
+    evaluator = Evaluator.__new__(Evaluator)
+    evaluator._sensors = SimpleNamespace(events=events)
+
+    def retries():
+        for _ in range(4):
+            events.put(ArpRequest(at=0, vm="victim", target="192.168.50.9"))
+            time.sleep(0.1)
+
+    began = time.monotonic()
+    threading.Thread(target=retries).start()
+    evaluator._settle()
+    assert 0.45 < time.monotonic() - began < 1
+    assert events.empty()
