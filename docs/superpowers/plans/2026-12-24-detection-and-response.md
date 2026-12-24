@@ -91,12 +91,12 @@ read it back, then put it on every port of the VM. Rollback restores the exact o
 
 ## Tasks
 
-- [ ] 1. Lab audit logging and tools
-- [ ] 2. Models, detectors, correlator
-- [ ] 3. Policy and approvals
-- [ ] 4. Journal and responder
-- [ ] 5. Sensors and engine
-- [ ] 6. SSH brute force on the lab, including a forced lockout that rolls back
-- [ ] 7. The other five scenarios on the lab
-- [ ] 8. Evaluation: 12 attacks and 6 controls
-- [ ] 9. CI, results, demo
+- [x] 1. Lab audit logging and tools
+- [x] 2. Models, detectors, correlator
+- [x] 3. Policy and approvals
+- [x] 4. Journal and responder
+- [x] 5. Sensors and engine
+- [x] 6. SSH brute force on the lab, including a forced lockout that rolls back
+- [x] 7. The other five scenarios on the lab
+- [x] 8. Evaluation: 12 attacks and 6 controls
+- [x] 9. CI, results, demo

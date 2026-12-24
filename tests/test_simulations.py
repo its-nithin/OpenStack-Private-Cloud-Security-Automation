@@ -10,7 +10,7 @@ from secauto.correlator import SCENARIOS
 from secauto.engine import Response
 from secauto.models import Evidence, Finding, Incident
 from secauto.settings import Settings
-from secauto.simulations.attacks import ATTACKS, CONTROLS, Simulation
+from secauto.simulations.attacks import ATTACKS, CONTROLS, Simulation, StolenCredentialOpensSsh
 from secauto.simulations.evaluate import Evaluator, Run, summarize
 from secauto.simulations.lab import Lab, NotAllowed
 from secauto.simulations.monitor import Monitor
@@ -211,3 +211,44 @@ def test_results_are_saved_after_every_run(tmp_path):
     save(output, [run(), run(detect=2.0)])
     assert len(json.loads(output.with_suffix(".json").read_text())) == 2
     assert "| a | 2/2 |" in output.read_text()
+
+
+def stolen_credential(logins, rounds=4):
+    """The attacker's loop. The first token dies after one use, and later ones keep working."""
+    lab = SimpleNamespace(
+        run=lambda command: "clouds: {webapp: {auth: {}}}", credential=SimpleNamespace(path="x")
+    )
+    attack = StolenCredentialOpensSsh(lab)
+    attack.change = lambda token: None
+    turns, used = iter([False] * rounds + [True]), []
+    attack._stop = SimpleNamespace(wait=lambda seconds: next(turns), is_set=lambda: False)
+
+    def login(auth):
+        answer = logins.pop(0) if logins else None
+        if answer is None:
+            raise PermissionError("login refused")
+        return answer
+
+    def neutron(token, method, path):
+        used.append(token)
+        return (401 if token == "first" and len(used) > 1 else 200), {}
+
+    attack._token, attack._neutron = login, neutron
+    attack.begin()
+    return attack.monitor
+
+
+def test_a_thief_whose_token_dies_logs_in_again():
+    assert stolen_credential(logins=["first", "second"]).blocked_at(now=time.time()) is None
+
+
+def test_a_thief_is_blocked_once_token_and_login_both_fail():
+    assert stolen_credential(logins=["first"]).blocked_at(now=time.time()) is not None
+
+
+def test_a_refused_login_is_an_error_not_an_empty_token():
+    attack = StolenCredentialOpensSsh(SimpleNamespace())
+    attack._request = lambda *args: (401, {})
+    auth = {"auth_url": "http://x:5000", "application_credential_id": "", "application_credential_secret": ""}
+    with pytest.raises(PermissionError):
+        attack._token(auth)

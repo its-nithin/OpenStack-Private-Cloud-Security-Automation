@@ -1,6 +1,6 @@
 # OpenStack Private Cloud Security Automation: design
 
-Status: approach chosen 2026-12-23 ("real lab first"). Stage 1 completed 2026-12-24.
+Status: approach chosen 2026-12-23 ("real lab first"). All six stages built 2026-12-24.
 
 ## Intent
 
@@ -61,14 +61,15 @@ Two attack variants each, giving 12 simulations. Harmless controls are extra.
    starts with allow-all egress rules, which must be removed.
 2. **Original state is saved before any change.** Management access is probed after the
    change; if the probe fails or times out, the original state is restored.
-3. **Approvals are bound to the exact action and target, and expire.**
+3. **Approvals are bound to the exact action, target and original state, expire, and work once.**
 4. **Protected resources are never changed automatically.**
-5. **If the policy engine is unreachable, no high-impact action runs.**
+5. **If the policy engine is unreachable, no action runs.**
 6. **Simulations only run against an allowlisted lab project.**
 
 ## Measurement rules
 
-- Containment is confirmed by a traffic probe, not by an API call returning.
+- Containment is confirmed by a traffic probe, not by an API call returning. For a revoked user
+  the platform can only ask Keystone; the simulations check that a real token stops working.
 - Time spent waiting for a human approval is recorded separately.
 
 ## Technology

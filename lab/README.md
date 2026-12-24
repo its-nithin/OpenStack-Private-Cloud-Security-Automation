@@ -113,7 +113,8 @@ Changed `lab/config/globals.yml`? Apply it with `20-deploy.sh deploy`. For one s
 | HAProxy removes `X-Forwarded-For` from incoming requests | A caller could otherwise forge the address in the audit log |
 | Neutron's direct port accepts only the management network | The same forgery worked by going around HAProxy |
 | Services check tokens on every request (`token_cache_time = -1`) | With the default cache, a disabled user's token still worked more than 20 seconds later |
+| Keystone does not cache users (`[identity] caching = false`) | Disabling a user while they were sending requests could leave "enabled" in the cache. In a stress test, a revoked credential could still log in after 10 of 39 attempts; without the cache, 0 of 38 |
 
-The last one costs speed. On a real cloud, weigh it against how fast access has to be revoked.
+The last two cost speed. On a real cloud, weigh that against how reliably access has to be revoked.
 
 This lab is for testing only. Kolla's public images are not meant for production.

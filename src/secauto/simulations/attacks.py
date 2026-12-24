@@ -359,7 +359,11 @@ class StolenCredential(Simulation):
             status, _ = self._neutron(token, "GET", "/v2.0/networks")
             if status == 200:
                 self.alive()
-            else:
+                continue
+            # The thief has the credential, not just a token, so the obvious next move is a new login.
+            try:
+                token = self._token(stolen)
+            except PermissionError:
                 self.monitor.failure(began)
 
     def change(self, token: str) -> None:
@@ -401,7 +405,9 @@ class StolenCredential(Simulation):
                 }
             }
         }
-        _, headers = self._request(url.hostname, url.port, "POST", "/v3/auth/tokens", body)
+        status, headers = self._request(url.hostname, url.port, "POST", "/v3/auth/tokens", body)
+        if status != 201:
+            raise PermissionError(f"login got {status}")
         return headers["X-Subject-Token"]
 
     def _neutron(self, token: str, method: str, path: str, body: dict | None = None):

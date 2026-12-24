@@ -50,7 +50,7 @@ stage_install() {
 run() {
   cp "$here/../config/globals.yml" /etc/kolla/globals.yml
   mkdir -p /etc/kolla/config
-  cp -r "$here"/../config/{nova,neutron,{neutron,nova,glance,placement}.conf} /etc/kolla/config/
+  cp -r "$here"/../config/{nova,neutron,{keystone,neutron,nova,glance,placement}.conf} /etc/kolla/config/
   # shellcheck disable=SC1091
   source "$kolla/bin/activate"
   kolla-ansible "$@"
