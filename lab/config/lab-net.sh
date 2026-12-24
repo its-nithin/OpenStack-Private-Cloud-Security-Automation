@@ -3,7 +3,7 @@
 #
 #   mgmt0     10.20.0.10/24   OpenStack APIs (VIP 10.20.0.250)
 #   ext-ovs   no address      handed to OVN as the external interface
-#   ext-host  10.30.0.1/24   other end of ext-ovs: gateway for floating IPs
+#   ext-host  10.30.0.1/24    other end of ext-ovs: gateway for floating IPs
 set -euo pipefail
 
 # WSL mounts / as private; Kolla's containers need shared propagation (/run/netns etc).
@@ -23,6 +23,9 @@ if ! ip link show ext-host >/dev/null 2>&1; then
   ip link add ext-host type veth peer name ext-ovs
 fi
 ip addr replace 10.30.0.1/24 dev ext-host
+# Simulated outside hosts: .66 is the attacker, .67 answers the platform's own probes.
+ip addr replace 10.30.0.66/32 dev ext-host
+ip addr replace 10.30.0.67/32 dev ext-host
 ip link set ext-host up
 ip link set ext-ovs up
 
@@ -35,3 +38,8 @@ add_rule -C FORWARD -i ext-host -o eth0 -j ACCEPT ||
   iptables -I FORWARD -i ext-host -o eth0 -j ACCEPT
 add_rule -C FORWARD -i eth0 -o ext-host -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT ||
   iptables -I FORWARD -i eth0 -o ext-host -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+
+# Neutron trusts X-Forwarded-For, and only HAProxy strips forged ones. Refuse outside clients
+# that try to skip HAProxy, or they could choose the address the audit log records.
+add_rule -C INPUT -d 10.20.0.10 -p tcp --dport 9696 ! -s 10.20.0.0/24 -j REJECT ||
+  iptables -I INPUT -d 10.20.0.10 -p tcp --dport 9696 ! -s 10.20.0.0/24 -j REJECT

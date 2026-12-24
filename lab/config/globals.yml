@@ -18,3 +18,14 @@ openstack_service_rpc_workers: 1
 
 # Not needed by the security scenarios.
 enable_heat: false
+
+# Audit every Neutron change (see neutron/api-paste-audit.ini).
+neutron_server_extra_volumes:
+  - "/etc/kolla/config/neutron/api-paste-audit.ini:/etc/neutron/api-paste-audit.ini:ro"
+
+# Kolla's defaults plus the last line. Without it a client can forge X-Forwarded-For and
+# choose the source address that ends up in the audit log.
+haproxy_frontend_http_extra:
+  - "option httplog"
+  - "option forwardfor"
+  - "http-request del-header X-Forwarded-For"
